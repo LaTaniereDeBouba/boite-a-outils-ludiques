@@ -24,7 +24,7 @@ const KEY='des-cartes-v1';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const loadLS=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}};
 function merge(d){const o=JSON.parse(JSON.stringify(DEF));for(const k in d){if(o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])&&d[k]&&typeof d[k]==='object')Object.assign(o[k],d[k]);else if(k in o)o[k]=d[k]}
-  o.roster=[...new Set([...(Array.isArray(o.roster)?o.roster:[]),...(o.teams.names||[])])];
+  o.roster=[...new Set([...(Array.isArray(o.roster)?o.roster:[]),...(o.teams.names||[]),...(Array.isArray(o.teams.res)?o.teams.res.flat():[]),...Object.keys(o.scores.p||{})].filter(x=>typeof x==='string'&&x.trim()))];
   if(o.last?.roue&&/Vers \d|cadran/.test(o.last.roue.html||''))delete o.last.roue;
   if(Array.isArray(o.hist))o.hist=o.hist.filter(h=>!(/^(Bouteille|Flèche)$/.test(h.k)&&/^\d+ h$/.test(h.r)));
   o.dice.c=Object.assign({},DEF.dice.c,o.dice.c);o.timer.sab=Object.assign({},DEF.timer.sab,o.timer.sab);o.timer.chr=Object.assign({},DEF.timer.chr,o.timer.chr);return o}
@@ -456,8 +456,13 @@ function renderRosters(){const R=S.roster,on=new Set(S.teams.names),k=S.teams.na
     box.querySelectorAll('[data-rall]').forEach(b=>b.hidden=rEdit||!R.length);
     const ed=box.querySelector('.redit');ed.hidden=!R.length&&!rEdit;ed.textContent=rEdit?'Terminé':'Modifier / effacer';ed.classList.toggle('on',rEdit);
     const cl=box.querySelector('.rclear');cl.hidden=!rEdit||!R.length})}
+function forgetPlayer(n){const T=S.teams,drop=a=>a.filter(x=>x!==n);S.roster=drop(S.roster);T.names=drop(T.names);
+  if(T.res){const kept=T.res.map(drop),idx=kept.map((t,i)=>t.length?i:-1).filter(i=>i>=0);
+    if(idx.length<2){T.res=null;T.first=null;T.tn=[];S.scores.t=[];delete S.last.equipes}
+    else{T.res=idx.map(i=>kept[i]);T.tn=idx.map(i=>T.tn[i]);S.scores.t=idx.map(i=>S.scores.t[i]);if(T.first!=null)T.first=idx.indexOf(T.first)>=0?idx.indexOf(T.first):null;if(S.last.equipes)S.last.equipes.html=teamsHtml()}}
+  delete S.scores.p[n];S.scores.undo=S.scores.undo.filter(u=>!(u.st==='p'&&u.key===n));for(const q in S.wheel.done)S.wheel.done[q]=drop(S.wheel.done[q])}
 function setPresent(list){S.teams.names=S.roster.filter(n=>list.includes(n))}
-function rosterChanged(){paint();save();trayRefresh()}
+function rosterChanged(){paint();save();if(S.tab==='equipes')restore();else trayRefresh()}
 function rosterAdd(inp){const parts=inp.value.split(/[,;\n]+/).map(x=>x.trim().slice(0,40)).filter(Boolean);if(!parts.length)return;
   const pres=S.teams.names.slice();let dup=0;
   for(const n of parts){const ex=S.roster.find(x=>x.toLowerCase()===n.toLowerCase());if(ex){dup++;if(!pres.includes(ex))pres.push(ex)}else{S.roster.push(n);pres.push(n)}}
@@ -467,8 +472,8 @@ function rosterClick(t){
   if(t.dataset.rall!==undefined){setPresent(t.dataset.rall==='1'?S.roster.slice():[]);rosterChanged();return true}
   if(t.classList.contains('redit')){rEdit=!rEdit;renderRosters();return true}
   if(t.dataset.ren!==undefined){renameUI(t);return true}
-  if(t.dataset.rdel!==undefined){const n=t.dataset.rdel;S.roster=S.roster.filter(x=>x!==n);S.teams.names=S.teams.names.filter(x=>x!==n);if(!S.roster.length)rEdit=false;rosterChanged();toast(`${n} retiré${''} de la liste`);return true}
-  if(t.classList.contains('rclear')){if(t.dataset.ok){S.roster=[];S.teams.names=[];rEdit=false;rosterChanged();toast('Liste des joueurs vidée')}else{t.dataset.ok=1;t.textContent='Confirmer : tout effacer ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Vider la liste'},3500)}return true}
+  if(t.dataset.rdel!==undefined){const n=t.dataset.rdel;forgetPlayer(n);if(!S.roster.length)rEdit=false;rosterChanged();toast(`${n} retiré${''} de la liste`);return true}
+  if(t.classList.contains('rclear')){if(t.dataset.ok){S.roster=[];const T=S.teams;T.names=[];T.res=null;T.first=null;T.tn=[];S.scores.p={};S.scores.t=[];S.scores.undo=[];S.wheel.done={};delete S.last.equipes;delete S.last.roue;rEdit=false;rosterChanged();toast('Joueurs, équipes et scores effacés')}else{t.dataset.ok=1;t.textContent='Confirmer : tout effacer ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Vider la liste'},3500)}return true}
   if(t.classList.contains('radd')){rosterAdd(t.closest('.roster').querySelector('.rin'));return true}
   return false}
 /* ---------- roue / bouteille ---------- */
