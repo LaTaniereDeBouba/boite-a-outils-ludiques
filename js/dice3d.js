@@ -1,5 +1,5 @@
 // Dés en 3D : formes réelles (d4, d6, d8, d10, d12, d20, dés Fate), lumière, ombres et physique.
-import {WebGLRenderer,Scene,PerspectiveCamera,HemisphereLight,DirectionalLight,AmbientLight,Mesh,PlaneGeometry,ShadowMaterial,BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,CanvasTexture,SRGBColorSpace,Vector3,PCFShadowMap,CANNON} from '../lib/vendor.js';
+import {WebGLRenderer,Scene,PerspectiveCamera,HemisphereLight,DirectionalLight,AmbientLight,Mesh,PlaneGeometry,ShadowMaterial,BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,CanvasTexture,SRGBColorSpace,Vector3,Vector2,Raycaster,PCFShadowMap,CANNON} from '../lib/vendor.js';
 
 const PHI=(1+Math.sqrt(5))/2;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -129,30 +129,42 @@ export function create(container){
   function read(d){const q=d.m.quaternion;
     if(SHAPE[d.kind]==='d4'){let bi=0,by=-9;d.D.V.forEach((v,i)=>{const y=new Vector3(...v).applyQuaternion(q).y;if(y>by){by=y;bi=i}});return bi+1}
     let bi=0,by=-9;d.D.F.forEach((f,i)=>{const y=new Vector3(...f.n).applyQuaternion(q).y;if(y>by){by=y;bi=i}});return d.D.val[bi]}
-  function add(spec,size){const{m,D,s}=buildMesh(spec.kind,size,spec.c,spec.t);scene.add(m);return{kind:spec.kind,m,D,s}}
-  function roll(specs,{onHit,instant}={}){
-    clear();resize();const my=token,n=specs.length,size=sizeFor(n),side=Math.random()<.5?-1:1;
+  let curSize=1.5,busy=false;
+  function add(spec,size,pose,onHit){const{m,D,s}=buildMesh(spec.kind,size,spec.c,spec.t);scene.add(m);const d={kind:spec.kind,m,D,s};
+    const shape=new CANNON.ConvexPolyhedron({vertices:D.V.map(v=>new CANNON.Vec3(v[0]*s,v[1]*s,v[2]*s)),faces:D.F.map(f=>f.idx)});
+    const b=new CANNON.Body({mass:1,material:dm,shape,linearDamping:.15,angularDamping:.2,allowSleep:true,sleepSpeedLimit:.6,sleepTimeLimit:.25});
+    if(pose){b.position.set(...pose.p);b.quaternion.set(...pose.q);b.position.x=Math.max(-hw+size,Math.min(hw-size,b.position.x));b.position.z=Math.max(-hh+size,Math.min(hh-size,b.position.z))}
+    if(onHit)b.addEventListener('collide',e=>{try{onHit(Math.abs(e.contact.getImpactVelocityAlongNormal())*45)}catch(_){}});
+    world.addBody(b);d.b=b;if(pose)b.sleep();dice.push(d);return d}
+  const settled=()=>dice.every(d=>d.b.sleepState===CANNON.Body.SLEEPING);
+  function run(instant,fin){const my=token;busy=true;
+    if(instant){for(let i=0;i<900&&!settled();i++)world.step(1/60);sync();render();busy=false;return Promise.resolve(fin())}
+    return new Promise(res=>{let last=performance.now(),t0=last;
+      const step=now=>{if(my!==token){busy=false;return}const dt=Math.min(.05,(now-last)/1000);last=now;world.step(1/60,dt,4);sync();render();
+        if(settled()||now-t0>5500){busy=false;res(fin());return}
+        raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)})}
+  // lance de nouveaux dés ; keep:true les ajoute à ceux déjà sur le tapis (dés explosifs)
+  function roll(specs,{onHit,instant,keep}={}){
+    if(!keep)clear();resize();cancelAnimationFrame(raf);const first=dice.length,n=specs.length;
+    const size=keep&&first?curSize:sizeFor(n);curSize=size;const side=Math.random()<.5?-1:1;
     const per=Math.max(1,Math.floor((2*hh-2*size)/(size*2.3)));
-    specs.forEach((sp,i)=>{const d=add(sp,size),D=d.D;
-      const shape=new CANNON.ConvexPolyhedron({vertices:D.V.map(v=>new CANNON.Vec3(v[0]*d.s,v[1]*d.s,v[2]*d.s)),faces:D.F.map(f=>f.idx)});
-      const b=new CANNON.Body({mass:1,material:dm,shape,linearDamping:.15,angularDamping:.2,allowSleep:true,sleepSpeedLimit:.6,sleepTimeLimit:.25});
+    specs.forEach((sp,i)=>{const d=add(sp,size,null,onHit),b=d.b;
       const row=i%per,col=Math.floor(i/per);
-      b.position.set(side*(hw-size*1.4-col*size*2.3),size*1.6+(i%3)*size*1.4,-hh+size*1.5+row*size*2.3+(Math.random()-.5)*size*.5);
+      b.position.set(side*(hw-size*1.4-col*size*2.3),size*1.6+(i%3)*size*1.4+(keep?size*2:0),-hh+size*1.5+row*size*2.3+(Math.random()-.5)*size*.5);
       b.position.x=Math.max(-hw+size,Math.min(hw-size,b.position.x));
       b.quaternion.setFromEuler(Math.random()*6.3,Math.random()*6.3,Math.random()*6.3);
       b.velocity.set(-side*(17+Math.random()*12),3+Math.random()*5,(Math.random()-.5)*26);
-      b.angularVelocity.set((Math.random()-.5)*40,(Math.random()-.5)*40,(Math.random()-.5)*40);
-      if(onHit)b.addEventListener('collide',e=>{try{onHit(Math.abs(e.contact.getImpactVelocityAlongNormal())*45)}catch(_){}});
-      world.addBody(b);d.b=b;dice.push(d)});
-    const done=()=>dice.map(d=>read(d));
-    const settled=()=>dice.every(d=>d.b.sleepState===CANNON.Body.SLEEPING);
-    if(instant){for(let i=0;i<900&&!settled();i++)world.step(1/60);sync();render();return Promise.resolve({values:done(),poses:poses(),size})}
-    return new Promise(res=>{let last=performance.now(),t0=last;
-      const step=now=>{if(my!==token)return;const dt=Math.min(.05,(now-last)/1000);last=now;world.step(1/60,dt,4);sync();render();
-        if(settled()||now-t0>5500){res({values:done(),poses:poses(),size});return}
-        raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)})}
+      b.angularVelocity.set((Math.random()-.5)*40,(Math.random()-.5)*40,(Math.random()-.5)*40)});
+    return run(instant,()=>({values:dice.slice(first).map(read),all:dice.map(read),poses:poses(),size}))}
+  // relance un seul dé (touché à l'écran)
+  function reroll(i,{instant}={}){const d=dice[i];if(!d)return Promise.resolve(null);cancelAnimationFrame(raf);
+    const b=d.b;b.wakeUp();b.position.y+=d.s*1.5;b.velocity.set((Math.random()-.5)*16,14+Math.random()*6,(Math.random()-.5)*16);
+    b.angularVelocity.set((Math.random()-.5)*45,(Math.random()-.5)*45,(Math.random()-.5)*45);
+    return run(instant,()=>({value:read(d),all:dice.map(read),poses:poses()}))}
+  const ray=new Raycaster(),v2=new Vector2();
+  function pick(cx,cy){if(!dice.length||busy)return-1;const r=cv.getBoundingClientRect();v2.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
+    ray.setFromCamera(v2,cam);const hit=ray.intersectObjects(dice.map(d=>d.m),false)[0];return hit?dice.findIndex(d=>d.m===hit.object):-1}
   function poses(){return dice.map(d=>({p:d.m.position.toArray().map(v=>+v.toFixed(3)),q:d.m.quaternion.toArray().map(v=>+v.toFixed(4))}))}
-  function show(specs,ps,size){clear();resize();specs.forEach((sp,i)=>{const d=add(sp,size);if(ps[i]){d.m.position.fromArray(ps[i].p);d.m.quaternion.fromArray(ps[i].q);
-      d.m.position.x=Math.max(-hw+size,Math.min(hw-size,d.m.position.x));d.m.position.z=Math.max(-hh+size,Math.min(hh-size,d.m.position.z))}dice.push(d)});render()}
+  function show(specs,ps,size){clear();resize();curSize=size;specs.forEach((sp,i)=>add(sp,size,ps[i]||{p:[0,size,0],q:[0,0,0,1]}));sync();render()}
   function visible(on){cv.style.display=on?'':'none';if(on){resize();render()}}
-  return{roll,show,clear,visible}}
+  return{roll,reroll,pick,show,clear,visible,isBusy:()=>busy}}

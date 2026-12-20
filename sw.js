@@ -1,8 +1,8 @@
 // Change ce numéro à chaque mise à jour de l'appli pour que les téléphones la rechargent.
-const CACHE = 'des-cartes-v2';
+const CACHE = 'des-cartes-v3';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './fonts/fonts.css',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './js/app.js', './js/dice3d.js', './lib/vendor.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './js/app.js', './js/dice3d.js', './js/tarot.js', './lib/vendor.js',
   "./fonts/AlegreyaSans-400-latin-ext.woff2",  "./fonts/AlegreyaSans-400-latin.woff2",  "./fonts/AlegreyaSans-500-latin-ext.woff2",  "./fonts/AlegreyaSans-500-latin.woff2",  "./fonts/AlegreyaSans-500i-latin-ext.woff2",  "./fonts/AlegreyaSans-500i-latin.woff2",  "./fonts/AlegreyaSans-700-latin-ext.woff2",  "./fonts/AlegreyaSans-700-latin.woff2",  "./fonts/AlegreyaSans-700i-latin-ext.woff2",  "./fonts/AlegreyaSans-700i-latin.woff2",  "./fonts/AlegreyaSans-800-latin-ext.woff2",  "./fonts/AlegreyaSans-800-latin.woff2",  "./fonts/Cinzel-600-latin-ext.woff2",  "./fonts/Cinzel-600-latin.woff2",  "./fonts/Cinzel-700-latin-ext.woff2",  "./fonts/Cinzel-700-latin.woff2",
 ];
 self.addEventListener('install', e => {

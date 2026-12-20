@@ -1,4 +1,5 @@
 import {create as create3D,labelOf} from './dice3d.js';
+import {tarotIds,tarotName,tarotMeaning,tarotSVG,tarotBackSVG} from './tarot.js';
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
@@ -10,10 +11,11 @@ const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i));
 
 /* ---------- état ---------- */
 const DEF={tab:'des',sound:true,
-  dice:{c:{d4:0,d6:0,d8:0,d10:0,d12:0,d20:1,d100:0},mod:0,mode:'sum'},
+  dice:{c:{d4:0,d6:0,d8:0,d10:0,d12:0,d20:1,d100:0},mod:0,mode:'sum',thr:5,ones:false,exp:false},
   fate:{n:4,skill:2,bonus:0,diff:2,cmp:true},
-  cards:{type:52,n:1,rep:false,deck:null},
-  oracle:{q:'',lik:0},teams:{names:[],n:2,res:null,first:null},
+  cards:{type:52,n:1,rep:false,deck:null,tset:'all',trev:true,spread:'free'},
+  oracle:{q:'',lik:0},teams:{names:[],n:2,res:null,first:null,tn:[]},
+  scores:{by:'players',step:1,p:{},t:[],undo:[]},
   wheel:{style:'bottle',names:false,angle:0},
   timer:{mode:'sab',min:1,sec:0,sab:{run:false,t0:0,acc:0,done:false},chr:{run:false,t0:0,acc:0,laps:[]}},hist:[],last:{}};
 let S;
@@ -57,7 +59,7 @@ function shuffleSound(){if(!S.sound||!actx)return;for(let i=0;i<6;i++)setTimeout
 
 /* ---------- tapis : physique ---------- */
 const tray=$('#tray');let bodies=[],raf=0,token=0;
-function clearTray(){cancelAnimationFrame(raf);raf=0;bodies=[];tray.querySelectorAll('.die,.card,.pile,.teams,.wheel,.timer').forEach(e=>e.remove());$('#hint').hidden=true}
+function clearTray(){cancelAnimationFrame(raf);raf=0;bodies=[];tray.querySelectorAll('.die,.card,.pile,.teams,.wheel,.timer,.board,.bempty').forEach(e=>e.remove());$('#hint').hidden=true}
 function dieSize(n){return Math.round(Math.max(30,Math.min(78,Math.sqrt(tray.clientWidth*tray.clientHeight/(n*5)))))}
 function drawDie(b){b.el.innerHTML=dieSVG(b.s.kind,b.face,b.s.c,b.s.t)}
 function setT(b){const i=Math.floor((b.tb+90)/180),a=b.tb-i*180;b.el.style.transform=`translate(${(b.x-b.r).toFixed(1)}px,${(b.y-b.r).toFixed(1)}px) rotate(${b.rot.toFixed(1)}deg) perspective(${b.r*7}px) rotateX(${a.toFixed(1)}deg)`}
@@ -124,57 +126,73 @@ function cardFace(id){
   else if(RN[r])mid=`<div class="court"><div class="crown">${CROWN[r]}</div><div class="cl">${r}</div><div class="cs">${ic}</div></div>`;
   else mid=`<div class="mid">${PIP[r].map(([x,y])=>`<i class="pip${y>55?' dn':''}" style="left:${x}%;top:${y}%">${ic}</i>`).join('')}</div>`;
   return`<div class="cf${SU[s].red?' red':''}"><div class="cn tl">${cor}</div><div class="cn br">${cor}</div>${mid}</div>`}
-function fullDeck(type){const ranks=type===32?['7','8','9','10','V','D','R','A']:['A','2','3','4','5','6','7','8','9','10','V','D','R'];
+function fullDeck(type){if(type==='tarot')return shuf(tarotIds(S.cards.tset==='maj'));const ranks=type===32?['7','8','9','10','V','D','R','A']:['A','2','3','4','5','6','7','8','9','10','V','D','R'];
   const d=[];for(const s of'HDCS')for(const r of ranks)d.push(r+s);if(type===54)d.push('XR','XN');
   for(let i=d.length-1;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]]}return d}
-function showPile(){tray.querySelector('.pile')?.remove();const p=document.createElement('div');const n=S.cards.rep?S.cards.type:S.cards.deck.length;p.className='pile'+(n?'':' vide');p.innerHTML=`<b>${n}</b>`;p.title='Paquet';tray.append(p)}
-function dealCards(ids,done,anim){
-  clearTray();showPile();const my=++token;
-  const W=tray.clientWidth,H=tray.clientHeight,n=ids.length,rows=n>5&&W<640?2:1,k=Math.ceil(n/rows);
-  const cw=Math.floor(Math.max(40,Math.min(132,(W-28)/(k*.62+.38),((H-28)/rows-(rows>1?6:0))/1.4))),ch=Math.round(cw*1.4);
+const shuf=d=>{for(let i=d.length-1;i>0;i--){const j=rnd(i+1);[d[i],d[j]]=[d[j],d[i]]}return d};
+const isT=()=>S.cards.type==='tarot';
+const deckSize=()=>isT()?(S.cards.tset==='maj'?22:78):S.cards.type;
+const cName=id=>/^[MCDEB]\d/.test(id)?tarotName(id):cname(id);
+const CROSS=[['Pour','Ce qui est favorable'],['Contre','Ce qui s’oppose'],['Chemin','L’évolution, le conseil'],['Issue','Le résultat probable'],['Synthèse','Le cœur de la question']];
+function showPile(){tray.querySelector('.pile')?.remove();const p=document.createElement('div');const n=S.cards.rep?deckSize():S.cards.deck.length;p.className='pile'+(isT()?' tpile':'')+(n?'':' vide');p.innerHTML=`<b>${n}</b>`;p.title='Paquet';tray.append(p)}
+function dealCards(ids,done,anim,rev=[],cross=false){
+  clearTray();showPile();const my=++token,tar=/^[MCDEB]\d/.test(ids[0]||''),R=tar?1.7:1.4;
+  const W=tray.clientWidth,H=tray.clientHeight,n=ids.length;let place;
+  if(cross&&n===5){const cw=Math.floor(Math.max(40,Math.min(110,(W-40)/3.3,(H-24)/(3*R+.25)))),ch=Math.round(cw*R),gx=cw*1.12,gy=ch*1.04,cx=W/2,cy=H/2;
+    const P=[[cx-gx,cy],[cx+gx,cy],[cx,cy-gy],[cx,cy+gy],[cx,cy]];place=i=>({cw,ch,x:P[i][0]-cw/2,y:P[i][1]-ch/2,rot:0})}
+  else{const rows=n>5&&W<640?2:1,k=Math.ceil(n/rows);
+    const cw=Math.floor(Math.max(40,Math.min(132,(W-28)/(k*.62+.38),((H-28)/rows-(rows>1?6:0))/R))),ch=Math.round(cw*R);
+    place=i=>{const row=Math.floor(i/k),col=i%k,kk=row<rows-1?k:n-k*(rows-1),stp=kk>1?Math.min(cw+10,(W-28-cw)/(kk-1)):0;
+      return{cw,ch,x:(W-(cw+stp*(kk-1)))/2+col*stp,y:rows===1?(H-ch)/2:H/2-ch-5+row*(ch+10),rot:(col-(kk-1)/2)*(kk>1?3:0)+(Math.random()-.5)*3}}}
   ids.forEach((id,i)=>{
-    const row=Math.floor(i/k),col=i%k,kk=row<rows-1?k:n-k*(rows-1),stp=kk>1?Math.min(cw+10,(W-28-cw)/(kk-1)):0;
-    const x=(W-(cw+stp*(kk-1)))/2+col*stp,y=rows===1?(H-ch)/2:H/2-ch-5+row*(ch+10),rot=(col-(kk-1)/2)*(kk>1?3:0)+(Math.random()-.5)*3;
-    const el=document.createElement('div');el.className='card';el.style.cssText=`width:${cw}px;height:${ch}px;--w:${cw}px;z-index:${2+i}`;
-    el.innerHTML=`<div class="in"><div class="face back"></div><div class="face front">${cardFace(id)}</div></div>`;
-    el.setAttribute('aria-label',cname(id));tray.append(el);
+    const{cw,ch,x,y,rot}=place(i);
+    const el=document.createElement('div');el.className='card'+(tar?' tcard':'')+(rev[i]?' rev':'');el.style.cssText=`width:${cw}px;height:${ch}px;--w:${cw}px;z-index:${2+i}`;el.dataset.i=i;
+    el.innerHTML=tar?`<div class="in"><div class="face back tback">${tarotBackSVG()}</div><div class="face front tfront">${tarotSVG(id)}</div></div>${cross?`<span class="cpos">${i+1}</span>`:''}`
+      :`<div class="in"><div class="face back"></div><div class="face front">${cardFace(id)}</div></div>`;
+    el.setAttribute('aria-label',cName(id)+(rev[i]?', renversée':''));tray.append(el);
     const end=`translate(${x}px,${y}px) rotate(${rot}deg)`;
     if(!anim||reduce){el.style.transform=end;el.classList.add('up');return}
     el.style.transform=`translate(${14+26-cw/2}px,${14+37-ch/2}px) scale(${52/cw}) rotate(-4deg)`;
     setTimeout(()=>{if(my!==token)return;el.style.transform=end;hit(350)},60+i*130);
     setTimeout(()=>{if(my!==token)return;el.classList.add('up')},480+i*130)});
   if(done){if(!anim||reduce)done();else setTimeout(()=>{if(my===token)done()},950+n*130)}}
+function tarotZoom(i){const L=S.last.cartes;if(!L?.ids?.[i])return;const id=L.ids[i],rv=!!L.rev?.[i],pos=L.cross?CROSS[i]:null;
+  const z=$('#zoom');z.innerHTML=`<div class="zin"><div class="zcard${rv?' rev':''}">${tarotSVG(id)}</div><div class="ztx">${pos?`<small>${i+1} · ${pos[0]} — ${pos[1]}</small>`:''}<h3>${tarotName(id)}${rv?' <em>renversée</em>':''}</h3><p>${tarotMeaning(id,rv)}</p>${rv?`<p class="zalt"><b>À l’endroit :</b> ${tarotMeaning(id,false)}</p>`:''}<button class="ghost" id="zclose">Fermer</button></div></div>`;
+  z.hidden=false;vib()}
 
 /* ---------- interface ---------- */
 const LAD={8:'Légendaire',7:'Épique',6:'Fantastique',5:'Superbe',4:'Excellent',3:'Bon',2:'Correct',1:'Moyen',0:'Médiocre','-1':'Mauvais','-2':'Terrible','-3':'Catastrophique','-4':'Abominable'};
 const lad=v=>v>8?'Au-delà du légendaire':v<-4?'Abominable':LAD[v];
-const STEP={'dice.mod':[-50,50,v=>sg(v)],'fate.n':[1,8,v=>String(v)],'fate.skill':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'fate.bonus':[-12,12,v=>sg(v)],'fate.diff':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'cards.n':[1,10,v=>String(v)],'teams.n':[2,12,v=>String(v)],'timer.min':[0,99,v=>v+'<small>min</small>'],'timer.sec':[0,55,v=>String(v).padStart(2,'0')+'<small>s</small>']};
+const STEP={'dice.mod':[-50,50,v=>sg(v)],'dice.thr':[2,100,v=>'≥ '+v],'fate.n':[1,8,v=>String(v)],'fate.skill':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'fate.bonus':[-12,12,v=>sg(v)],'fate.diff':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'cards.n':[1,10,v=>String(v)],'teams.n':[2,12,v=>String(v)],'timer.min':[0,99,v=>v+'<small>min</small>'],'timer.sec':[0,55,v=>String(v).padStart(2,'0')+'<small>s</small>']};
 const CHIPS={'dice.mod':[-4,-3,-2,-1,0,1,2,3,4],'fate.bonus':[-2,-1,0,1,2,4]};
-const SEGS={'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé']],'cards.type':[[32,'32'],[52,'52'],[54,'54 avec jokers']]};
+const SEGS={'scores.by':[['players','Joueurs'],['teams','Équipes']],'scores.step':[[1,'±1'],[5,'±5'],[10,'±10']],'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé'],['succ','Réussites']],'cards.type':[[32,'32'],[52,'52'],[54,'54 + jokers'],['tarot','Tarot']],'cards.tset':[['all','78 cartes'],['maj','22 arcanes majeurs']],'cards.spread':[['free','Libre'],['cross','Croix (5)']]};
 const LIKP={'-2':'1 chance sur 6','-1':'2 chances sur 6','0':'3 chances sur 6','1':'4 chances sur 6','2':'5 chances sur 6'};
 const TABS={des:'Dés',fate:'Fate',cartes:'Cartes',oracle:'Oracle',equipes:'Équipes',roue:'Roue',temps:'Temps'};
-const HINT={des:'Touchez le tapis ou le bouton rouge pour lancer',fate:'Touchez le tapis ou le bouton rouge pour lancer',cartes:'Touchez le tapis pour tirer',oracle:'Touchez le tapis pour consulter l’oracle',equipes:'Ajoutez les joueurs, puis formez les équipes',roue:'',temps:''};
-const EMPTY={des:'Choisissez vos dés, puis lancez.',fate:'Lancez les dés Fate.',cartes:'Tirez une carte du paquet.',oracle:'Posez votre question à voix haute, puis consultez l’oracle.',equipes:'Les équipes apparaîtront sur le tapis.',roue:'Touchez le tapis pour faire tourner.',temps:'Touchez le tapis pour démarrer ou mettre en pause.'};
+const HINT={des:'Touchez le tapis ou le bouton rouge pour lancer',fate:'Touchez le tapis ou le bouton rouge pour lancer',cartes:'Touchez le tapis pour tirer',oracle:'Touchez le tapis pour consulter l’oracle',equipes:'Ajoutez les joueurs, puis formez les équipes',roue:'',temps:'',points:''};
+const EMPTY={des:'Choisissez vos dés, puis lancez.',fate:'Lancez les dés Fate.',cartes:'Tirez une carte du paquet.',oracle:'Posez votre question à voix haute, puis consultez l’oracle.',equipes:'Les équipes apparaîtront sur le tapis.',roue:'Touchez le tapis pour faire tourner.',points:'Les scores s’affichent sur le tapis.',temps:'Touchez le tapis pour démarrer ou mettre en pause.'};
 
 function build(){
   $('#dgrid').innerHTML=DICE.map(d=>`<div class="dt" data-die="${d.k}"><button class="dpick" data-add="${d.k}" aria-label="Ajouter un ${d.k}">${dieSVG(d.k==='d100'?'d10':d.k,d.k==='d100'?'%':d.k==='d6'?'5':String(d.f),d.c,d.t)}</button><span class="dname">${d.k.toUpperCase()}</span><div class="pm"><button class="minus" data-sub="${d.k}" aria-label="Retirer un ${d.k}">−</button><output class="cnt">0</output><button class="plus" data-add="${d.k}" aria-label="Ajouter un ${d.k}">+</button></div></div>`).join('');
   $$('.chips[data-k]').forEach(c=>c.innerHTML=CHIPS[c.dataset.k].map(v=>`<button data-v="${v}">${sg(v)}</button>`).join(''));
-  $$('.seg').forEach(c=>c.innerHTML=SEGS[c.dataset.k].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join(''));
+  $$('.seg[data-k]').forEach(c=>c.innerHTML=SEGS[c.dataset.k].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join(''));
   $('#durChips').innerHTML=[[30,'30 s'],[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min'],[600,'10 min']].map(([v,l])=>`<button data-dur="${v}">${l}</button>`).join('');
   $('#ladder').innerHTML=[8,7,6,5,4,3,2,1,0,-1,-2,-3,-4].map(v=>`<span>${sg(v)}</span><span>${LAD[v]}</span>`).join('')}
 
-function formula(){const p=DICE.filter(d=>S.dice.c[d.k]>0).map(d=>S.dice.c[d.k]+d.k);return p.length?p.join(' + ')+(S.dice.mod?' '+sg(S.dice.mod).replace(/^([+−])/,'$1 '):''):''}
+function formula(){const p=DICE.filter(d=>S.dice.c[d.k]>0).map(d=>S.dice.c[d.k]+d.k);return p.length?p.join(' + ')+(S.dice.mod&&S.dice.mode!=='succ'?' '+sg(S.dice.mod).replace(/^([+−])/,'$1 '):''):''}
 function paint(){
   $$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
   $$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===S.tab));
   $$('.step').forEach(s=>s.querySelector('output').innerHTML=STEP[s.dataset.k][2](g(s.dataset.k)));
   $$('.chips[data-k],.seg[data-k]').forEach(c=>c.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(g(c.dataset.k)))));
   $$('.dt').forEach(t=>{const n=S.dice.c[t.dataset.die];t.classList.toggle('has',n>0);t.querySelector('.cnt').textContent=n});
+  $('#succOpts').hidden=S.dice.mode!=='succ';$('#dones').checked=S.dice.ones;$('#dexp').checked=S.dice.exp;
   $('#fcmp').checked=S.fate.cmp;$('#diffRow').hidden=!S.fate.cmp;$('#crep').checked=S.cards.rep;
-  const left=S.cards.deck.length;$('#deckInfo').innerHTML=S.cards.rep?`Paquet complet<small>${S.cards.type} cartes, remélangé à chaque tirage</small>`:`${left} carte${left>1?'s':''} dans le paquet<small>sur ${S.cards.type}</small>`;
+  const left=S.cards.deck.length,ds=deckSize();$('#deckInfo').innerHTML=S.cards.rep?`Paquet complet<small>${ds} cartes, remélangé à chaque tirage</small>`:`${left} carte${left>1?'s':''} dans le paquet<small>sur ${ds}</small>`;
+  $('#tarOpts').hidden=!isT();$('#trev').checked=S.cards.trev;$('#nRow').hidden=isT()&&S.cards.spread==='cross';$('#ctitle').textContent=isT()?'Tarot':'Cartes à jouer';
   $('#snd').setAttribute('aria-pressed',S.sound);
   const f=formula();
-  $('#go').textContent={des:f?'Lancer '+f:'Choisissez des dés',fate:`Lancer ${S.fate.n}dF`,cartes:`Tirer ${S.cards.n} carte${S.cards.n>1?'s':''}`,oracle:'Consulter l’oracle',equipes:S.teams.res?'Remélanger':'Former les équipes',roue:'',temps:''}[S.tab];
+  $('#go').textContent={des:f?'Lancer '+f:'Choisissez des dés',fate:`Lancer ${S.fate.n}dF`,cartes:isT()&&S.cards.spread==='cross'?'Tirer la croix':`Tirer ${S.cards.n} carte${S.cards.n>1?'s':''}`,oracle:'Consulter l’oracle',equipes:S.teams.res?'Remélanger':'Former les équipes',roue:'',temps:'',points:S.scores.undo.length?'Annuler':'Rien à annuler'}[S.tab];
+  renderTeamEdit();$('#sadd').hidden=S.scores.by!=='players';
   const alt=altLabel();$('#alt').hidden=!alt;if(alt)$('#alt').textContent=alt;
   if(S.tab==='temps')$('#go').textContent=goTimerLabel();
   if(S.tab==='roue')$('#go').textContent=S.wheel.style==='bottle'?'Faire tourner la bouteille':'Faire tourner la flèche';
@@ -190,9 +208,10 @@ function showResult(html){$('#result').innerHTML=html}
 function restore(){
   clearTray();rollTok++;wheelTok++;const L=S.last[S.tab],dicey=S.tab==='des'||S.tab==='fate';
   if(D3){D3.visible(dicey);if(!dicey||!L?.poses)D3.clear()}
-  if(S.tab==='cartes'){if(L?.ids?.length)dealCards(L.ids,null,false);else showPile()}
+  if(S.tab==='cartes'){if(L?.ids?.length)dealCards(L.ids,null,false,L.rev||[],!!L.cross);else showPile()}
   else if(S.tab==='oracle'){if(L?.pick)oracleScene(L.pick,false)}
   else if(S.tab==='equipes'){if(S.teams.res){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}}
+  else if(S.tab==='points'){renderBoard();showResult('');return}
   else if(S.tab==='roue')renderWheel();
   else if(S.tab==='temps')renderTimer();
   else if(D3&&L?.poses)D3.show(L.list,L.poses,L.size);
@@ -208,50 +227,76 @@ const rolling=()=>showResult(`<div class="big" style="opacity:.5">…</div><div 
 /* ---------- tirages ---------- */
 let D3=null,rollTok=0;
 const DSIDES={d4:4,d6:6,d8:8,d10:10,d12:12,d20:20,d100t:10,d100u:10,dF:6};
-function physRoll(list){
-  if(D3){clearTray();D3.visible(true);return D3.roll(list,{onHit:hit,instant:reduce})}
+const DCOL=Object.fromEntries(DICE.map(d=>[d.k,d]));
+function spec2d(d,v){const k=d.kind,k2=k==='dF'?'dF':k==='d10'||k==='d100t'||k==='d100u'?'d10':k;
+  const faces=k==='dF'?['+','−','']:k==='d100t'?range(0,9).map(x=>x+'0'):k==='d100u'?range(0,9):range(1,DSIDES[k]).map(x=>labelOf(k,+x));
+  return{kind:k2,label:labelOf(k,v),faces,c:d.c,t:d.t}}
+// lance une liste de dés (3D si possible, sinon 2D) ; keep ajoute aux dés déjà sur le tapis
+function physRoll(list,keep){
+  if(D3){if(!keep)clearTray();D3.visible(true);return D3.roll(list,{onHit:hit,instant:reduce,keep})}
   const values=list.map(d=>roll(DSIDES[d.kind]));
-  const specs=list.map((d,i)=>{const k=d.kind,k2=k==='dF'?'dF':k.startsWith('d1')&&k!=='d12'?'d10':k;
-    const faces=k==='dF'?['+','−','']:k==='d100t'?range(0,9).map(x=>x+'0'):k==='d100u'?range(0,9):range(1,DSIDES[k]).map(v=>labelOf(k,+v));
-    return{kind:k2,label:labelOf(k,values[i]),faces,c:d.c,t:d.t}});
-  return new Promise(r=>throwDice(specs,()=>r({values,specs})))}
+  if(keep)return Promise.resolve({values});
+  return new Promise(r=>throwDice(list.map((d,i)=>spec2d(d,values[i])),()=>r({values})))}
+const itemVal=(rec,it)=>{if(it.k==='d100'){const t=rec.values[it.idx[0]]%10,u=rec.values[it.idx[1]]%10;return t===0&&u===0?100:t*10+u}return rec.values[it.idx[0]]};
+const FMAP={1:1,2:1,3:0,4:0,5:-1,6:-1};
 async function rollDice(){
   const pool=[];DICE.forEach(d=>{for(let i=0;i<S.dice.c[d.k];i++)pool.push(d)});
   if(!pool.length){toast('Ajoutez au moins un dé');return}
-  const list=[];pool.forEach(d=>{if(d.k==='d100')list.push({kind:'d100t',c:d.c,t:d.t},{kind:'d100u',c:D100U.c,t:D100U.t});else list.push({kind:d.k,c:d.c,t:d.t})});
-  const my=++rollTok,f=formula(),mod=S.dice.mod,mode=S.dice.mode;rolling();vib();
+  const list=[],items=[];
+  pool.forEach(d=>{if(d.k==='d100'){items.push({k:'d100',idx:[list.length,list.length+1]});list.push({kind:'d100t',c:d.c,t:d.t},{kind:'d100u',c:D100U.c,t:D100U.t})}
+    else{items.push({k:d.k,idx:[list.length]});list.push({kind:d.k,c:d.c,t:d.t})}});
+  const my=++rollTok;rolling();vib();
   const r=await physRoll(list);if(my!==rollTok)return;
-  let j=0;const res=pool.map(d=>{if(d.k==='d100'){const t=r.values[j++]%10,u=r.values[j++]%10;return{d,v:t===0&&u===0?100:t*10+u}}return{d,v:r.values[j++]}});
-  const vals=res.map(x=>x.v),base=mode==='best'?Math.max(...vals):mode==='worst'?Math.min(...vals):vals.reduce((a,b)=>a+b,0),total=base+mod;
-  const groups=DICE.filter(d=>res.some(x=>x.d===d)).map(d=>`<b>${res.filter(x=>x.d===d).length}${d.k}</b> : ${res.filter(x=>x.d===d).map(x=>x.v).join(', ')}`).join(' · ');
-  let extra='';if(pool.length===1&&pool[0].k==='d20'){if(vals[0]===20)extra='<span class="pill st">20 naturel !</span>';if(vals[0]===1)extra='<span class="pill ko">1 naturel…</span>'}
-  const how=mode==='best'?`meilleur dé ${base}`:mode==='worst'?`pire dé ${base}`:(vals.length>1?`somme ${base}`:'');
-  const det=`${groups}${how?` · ${how}`:''}${mod?` · modificateur ${sg(mod)}`:''}`;
-  const html=`<div class="big">${total}</div><div class="det">${det}</div>${extra}`;
-  showResult(html);S.last.des={list,poses:r.poses,size:r.size,specs:r.specs,html};
-  addHist(f+(mode!=='sum'?` (${mode==='best'?'meilleur':'pire'})`:''),det.replace(/<[^>]+>/g,''),String(total));paint();save()}
-const FMAP={1:1,2:1,3:0,4:0,5:-1,6:-1};
+  const rec={tab:'des',list,items,values:r.values.slice(),size:r.size,poses:r.poses,f:formula(),mod:S.dice.mod,mode:S.dice.mode,thr:S.dice.thr,ones:S.dice.ones,boom:0};
+  if(S.dice.exp){let pend=items.filter(it=>it.k!=='d100'&&itemVal(rec,it)===DSIDES[it.k]);
+    while(pend.length&&list.length<40){const add=pend.slice(0,40-list.length).map(it=>({kind:it.k,c:DCOL[it.k].c,t:DCOL[it.k].t}));
+      const start=list.length;list.push(...add);rec.boom+=add.length;showResult(`<div class="big" style="opacity:.6">Explosion !</div><div class="det">${add.length} dé${add.length>1?'s':''} de plus</div>`);
+      const r2=await physRoll(add,true);if(my!==rollTok)return;rec.values.push(...r2.values);if(r2.poses)rec.poses=r2.poses;
+      const ni=add.map((a,j)=>({k:a.kind,idx:[start+j],x:1}));items.push(...ni);pend=ni.filter(it=>itemVal(rec,it)===DSIDES[it.k])}}
+  finishDice(rec,'')}
+function finishDice(rec,note){
+  const vals=rec.items.map(it=>itemVal(rec,it)),mode=rec.mode,mod=rec.mod;let big,how='',extra='';
+  const kinds=[...new Set(rec.items.map(it=>it.k))];
+  const groups=kinds.map(k=>{const its=rec.items.filter(it=>it.k===k);return`<b>${its.filter(i=>!i.x).length}${k}</b> : ${its.map(it=>{const v=itemVal(rec,it),ok=mode==='succ'&&v>=rec.thr;return(it.x?'+':'')+(ok?`<u>${v}</u>`:v)}).join(', ')}`}).join(' · ');
+  if(mode==='succ'){const ok=vals.filter(v=>v>=rec.thr).length,un=rec.ones?vals.filter(v=>v===1).length:0,n=Math.max(0,ok-un);
+    big=`${n} réussite${n>1?'s':''}`;how=`seuil ${rec.thr}${un?` · ${un} « 1 » annule${un>1?'nt':''} ${un>1?'des':'une'} réussite${un>1?'s':''}`:''}`;rec.total=n}
+  else{const base=mode==='best'?Math.max(...vals):mode==='worst'?Math.min(...vals):vals.reduce((a,b)=>a+b,0);rec.total=base+mod;big=String(rec.total);
+    how=mode==='best'?`meilleur dé ${base}`:mode==='worst'?`pire dé ${base}`:(vals.length>1?`somme ${base}`:'');
+    if(rec.items.length===1&&rec.items[0].k==='d20'){if(vals[0]===20)extra='<span class="pill st">20 naturel !</span>';if(vals[0]===1)extra='<span class="pill ko">1 naturel…</span>'}
+    if(mode!=='sum'&&rec.items.length===2&&rec.items.every(i=>i.k==='d20'))extra+=`<span class="pill">${mode==='best'?'Avantage':'Désavantage'}</span>`}
+  const det=`${groups}${how?` · ${how}`:''}${rec.boom?` · ${rec.boom} explosion${rec.boom>1?'s':''}`:''}${mod&&mode!=='succ'?` · modificateur ${sg(mod)}`:''}${note?` · ${note}`:''}`;
+  const html=`<div class="big">${big}</div><div class="det">${det}</div>${extra}`;
+  rec.html=html;showResult(html);S.last.des=rec;
+  addHist(rec.f+(mode==='best'||mode==='worst'?` (${mode==='best'?'meilleur':'pire'})`:mode==='succ'?` (≥${rec.thr})`:'')+(note?' · relance':''),det.replace(/<[^>]+>/g,''),mode==='succ'?big:String(rec.total));paint();save()}
 async function rollFate(){
   const n=S.fate.n,list=Array.from({length:n},()=>({kind:'dF',c:'#f3ead7',t:'#1b1b1b'})),my=++rollTok;rolling();vib();
   const r=await physRoll(list);if(my!==rollTok)return;
-  const v=r.values.map(x=>FMAP[x]),sum=v.reduce((a,b)=>a+b,0),total=sum+S.fate.skill+S.fate.bonus;
-  let out='',res='';
-  if(S.fate.cmp){const m=total-S.fate.diff;
-    const [cls,txt]=m<0?['ko','Échec']:m===0?['eq','Égalité']:m>=3?['st','Réussite avec style']:['ok','Réussite'];
+  finishFate({tab:'fate',list,items:list.map((_,i)=>({k:'dF',idx:[i]})),values:r.values.slice(),size:r.size,poses:r.poses,skill:S.fate.skill,bonus:S.fate.bonus,cmp:S.fate.cmp,diff:S.fate.diff},'')}
+function finishFate(rec,note){
+  const v=rec.values.map(x=>FMAP[x]),sum=v.reduce((a,b)=>a+b,0),total=sum+rec.skill+rec.bonus;let out='',res='';
+  if(rec.cmp){const m=total-rec.diff;const [cls,txt]=m<0?['ko','Échec']:m===0?['eq','Égalité']:m>=3?['st','Réussite avec style']:['ok','Réussite'];
     out=`<span class="pill ${cls}">${txt} · marge ${sg(m)} cran${Math.abs(m)>1?'s':''}</span>`;res=`${txt} (${sg(m)})`}
-  const det=`Dés ${v.map(x=>x>0?'[+]':x<0?'[−]':'[ ]').join('')} = <b>${sg(sum)}</b> · compétence ${sg(S.fate.skill)}${S.fate.bonus?` · bonus ${sg(S.fate.bonus)}`:''}${S.fate.cmp?` · difficulté ${sg(S.fate.diff)} (${lad(S.fate.diff)})`:''}`;
+  const det=`Dés ${v.map(x=>x>0?'[+]':x<0?'[−]':'[ ]').join('')} = <b>${sg(sum)}</b> · compétence ${sg(rec.skill)}${rec.bonus?` · bonus ${sg(rec.bonus)}`:''}${rec.cmp?` · difficulté ${sg(rec.diff)} (${lad(rec.diff)})`:''}${note?` · ${note}`:''}`;
   const html=`<div class="big">${sg(total)} <span style="font-size:.55em">${lad(total)}</span></div><div class="det">${det}</div>${out}`;
-  showResult(html);S.last.fate={list,poses:r.poses,size:r.size,specs:r.specs,html};
-  addHist(`${n}dF ${sg(S.fate.skill+S.fate.bonus)}`,det.replace(/<[^>]+>/g,''),sg(total)+(res?' · '+res:''));paint();save()}
+  rec.html=html;showResult(html);S.last.fate=rec;
+  addHist(`${rec.list.length}dF ${sg(rec.skill+rec.bonus)}${note?' · relance':''}`,det.replace(/<[^>]+>/g,''),sg(total)+(res?' · '+res:''));paint();save()}
+async function rerollOne(i){
+  const tab=S.tab,rec=S.last[tab];if(!rec||!D3)return;const my=++rollTok;vib();audioOn();
+  const r=await D3.reroll(i,{instant:reduce});if(my!==rollTok||!r)return;
+  rec.values=r.all;rec.poses=r.poses;const it=rec.items.find(x=>x.idx.includes(i)),nm=it?(it.k==='dF'?'dé Fate':it.k):'dé';
+  tab==='des'?finishDice(rec,`${nm} relancé`):finishFate(rec,`${nm} relancé`)}
 function drawCards(){
-  const C=S.cards;if(C.rep)C.deck=fullDeck(C.type);
+  const C=S.cards,cross=isT()&&C.spread==='cross',want=cross?5:C.n;if(C.rep)C.deck=fullDeck(C.type);
   if(!C.deck.length){toast('Le paquet est vide : ramassez et mélangez');return}
-  const n=Math.min(C.n,C.deck.length),ids=C.deck.splice(0,n);
-  if(n<C.n)toast(`Plus que ${n} carte${n>1?'s':''} dans le paquet`);
-  const names=ids.map(cname);
-  const html=`<div class="big" style="font-size:clamp(28px,7vw,42px)">${n===1?names[0]:n+' cartes'}</div><div class="det">${n>1?names.join(' · '):'&nbsp;'}${C.rep?'':` · reste ${C.deck.length}`}</div>`;
+  if(cross&&C.deck.length<5){toast('Pas assez de cartes pour la croix : ramassez et mélangez');return}
+  const n=Math.min(want,C.deck.length),ids=C.deck.splice(0,n),rev=ids.map(()=>isT()&&C.trev&&Math.random()<.5);
+  if(n<want)toast(`Plus que ${n} carte${n>1?'s':''} dans le paquet`);
+  const names=ids.map((id,i)=>cName(id)+(rev[i]?' (renversée)':''));let html;
+  if(isT()){const li=ids.map((id,i)=>`<li data-z="${i}"><b>${cross?`${i+1}. ${CROSS[i][0]} : `:''}${tarotName(id)}</b>${rev[i]?' <em>renversée</em>':''}<span>${tarotMeaning(id,rev[i])}</span></li>`).join('');
+    html=`<ul class="tlist">${li}</ul><div class="det">Touchez une carte pour l’agrandir${C.rep?'':` · reste ${C.deck.length}`}</div>`}
+  else html=`<div class="big" style="font-size:clamp(28px,7vw,42px)">${n===1?names[0]:n+' cartes'}</div><div class="det">${n>1?names.join(' · '):'&nbsp;'}${C.rep?'':` · reste ${C.deck.length}`}</div>`;
   rolling();vib();paint();save();
-  dealCards(ids,()=>{showResult(html);S.last.cartes={ids,html};addHist(`Carte${n>1?'s':''} (${C.type})`,names.join(', '),n>1?n+' cartes':'1 carte');paint();save()},true)}
+  dealCards(ids,()=>{showResult(html);S.last.cartes={ids,rev,cross,html};addHist(isT()?(cross?'Tarot · croix':'Tarot'):`Carte${n>1?'s':''} (${C.type})`,names.join(', '),n>1?n+' cartes':'1 carte');paint();save()},true,rev,cross)}
 const ORA={YE:['Oui','et…','Oui, et…'],Y:['Oui','','Oui'],YM:['Oui','mais…','Oui, mais…'],NM:['Non','mais…','Non, mais…'],N:['Non','','Non'],NE:['Non','et…','Non, et…']};
 const MEAN={'Oui, et…':'Oui, avec un avantage en plus.','Oui':'Oui, tout simplement.','Oui, mais…':'Oui, avec une complication ou un coût.','Non, mais…':'Non, avec une consolation ou une ouverture.','Non':'Non, tout simplement.','Non, et…':'Non, et en plus les choses empirent.'};
 const ICON_Y='<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M18 52l22 22 42-46"/></svg>';
@@ -289,12 +334,12 @@ function renderTeams(anim){
   const per=T.res.reduce((a,t)=>a+t.length,0),dl=Math.min(140,2200/Math.max(1,per));
   const seq=[];T.res.forEach((t,ti)=>t.forEach((n,ni)=>seq.push([ti,ni])));seq.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
   const delay={};seq.forEach(([ti,ni],k)=>delay[ti+'_'+ni]=k*dl);
-  box.innerHTML=T.res.map((t,ti)=>`<div class="team" style="--tc:${TCOL[ti%TCOL.length]}"><h3>Équipe ${ti+1}<span class="badge">Commence !</span></h3><ul>${t.map((n,ni)=>`<li${anim&&!reduce?` class="pop" style="animation-delay:${delay[ti+'_'+ni]}ms"`:''}>${esc(n)}</li>`).join('')}</ul></div>`).join('');
+  box.innerHTML=T.res.map((t,ti)=>`<div class="team" style="--tc:${TCOL[ti%TCOL.length]}"><h3>${esc(tname(ti))}<span class="badge">Commence !</span><span class="ts">${S.scores.t[ti]||0}</span></h3><ul>${t.map((n,ni)=>`<li${anim&&!reduce?` class="pop" style="animation-delay:${delay[ti+'_'+ni]}ms"`:''}>${esc(n)}</li>`).join('')}</ul></div>`).join('');
   box.addEventListener('click',e=>e.stopPropagation());
   tray.append(box);if(anim&&!reduce)seq.forEach((_,k)=>setTimeout(()=>hit(300),k*dl));
   return seq.length*dl+350}
 function markWin(i){tray.querySelectorAll('.team').forEach((t,k)=>{t.classList.remove('hl');t.classList.toggle('win',k===i)})}
-function teamsHtml(){const T=S.teams;return`<div class="big" style="font-size:clamp(28px,7vw,42px)">${T.res.length} équipes</div><div class="det">${T.res.map((t,i)=>`<b>Équipe ${i+1}</b> : ${t.map(esc).join(', ')}`).join('<br>')}</div>`+(T.first!=null?`<span class="pill st">L’équipe ${T.first+1} commence</span>`:'')}
+function teamsHtml(){const T=S.teams;return`<div class="big" style="font-size:clamp(28px,7vw,42px)">${T.res.length} équipes</div><div class="det">${T.res.map((t,i)=>`<b>${esc(tname(i))}</b> : ${t.map(esc).join(', ')}`).join('<br>')}</div>`+(T.first!=null?`<span class="pill st">${esc(tname(T.first))} commence</span>`:'')}
 function formTeams(){
   const T=S.teams,names=T.names.slice();
   if(names.length<2){toast('Ajoutez au moins 2 joueurs');$('#pname').focus();return}
@@ -304,7 +349,38 @@ function formTeams(){
   for(let i=res.length-1;i>0;i--){const j=rnd(i+1);[res[i],res[j]]=[res[j],res[i]]}
   T.res=res;T.first=null;clearTray();const my=++token;vib();rolling();
   const t=renderTeams(true);paint();save();
-  setTimeout(()=>{if(my!==token)return;const html=teamsHtml();showResult(html);S.last.equipes={html};addHist(`${T.n} équipes`,res.map((t,i)=>`É${i+1} : ${t.join(', ')}`).join(' / '),`${names.length} joueurs`);paint();save()},reduce?0:t)}
+  setTimeout(()=>{if(my!==token)return;const html=teamsHtml();showResult(html);S.last.equipes={html};addHist(`${T.n} équipes`,res.map((t,i)=>`${tname(i)} : ${t.join(', ')}`).join(' / '),`${names.length} joueurs`);paint();save()},reduce?0:t)}
+const tname=i=>(S.teams.tn[i]||'').trim()||`Équipe ${i+1}`;
+/* ---------- scores ---------- */
+function entries(){const C=S.scores;if(C.by==='teams')return(S.teams.res||[]).map((_,i)=>({st:'t',key:i,name:tname(i),col:TCOL[i%TCOL.length],v:C.t[i]||0}));
+  return S.teams.names.map(n=>({st:'p',key:n,name:n,v:C.p[n]||0}))}
+function getScore(st,key){return st==='t'?(S.scores.t[key]||0):(S.scores.p[key]||0)}
+function setScore(st,key,v,noUndo){const C=S.scores;if(!noUndo){C.undo.push({st,key,prev:getScore(st,key)});if(C.undo.length>60)C.undo.shift()}
+  if(st==='t')C.t[key]=v;else C.p[key]=v;save();refreshScores()}
+function refreshScores(){if(S.tab==='points')renderBoard();if(S.tab==='equipes'&&tray.querySelector('.teams'))tray.querySelectorAll('.team .ts').forEach((e,i)=>e.textContent=S.scores.t[i]||0);
+  $$('#teamEdit .v').forEach(b=>b.textContent=S.scores.t[+b.dataset.key]||0);paint()}
+function undoScore(){const u=S.scores.undo.pop();if(!u){toast('Rien à annuler');return}setScore(u.st,u.key,u.prev,true);toast('Modification annulée')}
+const scoreBtns=(st,key,v)=>`<div class="sc"><button class="m" data-st="${st}" data-key="${esc(key)}" data-sd="-1" aria-label="Retirer des points">−</button><button class="v" data-st="${st}" data-key="${esc(key)}" data-se="1" aria-label="Modifier le score">${v}</button><button class="p" data-st="${st}" data-key="${esc(key)}" data-sd="1" aria-label="Ajouter des points">+</button></div>`;
+function scoreClick(e){const b=e.target.closest('button');if(!b||!b.dataset.st)return false;e.stopPropagation();
+  const st=b.dataset.st,key=st==='t'?+b.dataset.key:b.dataset.key;
+  if(b.dataset.sd){setScore(st,key,getScore(st,key)+ +b.dataset.sd*S.scores.step);hit(300);return true}
+  if(b.dataset.se){const inp=document.createElement('input');inp.type='text';inp.inputMode='numeric';inp.value=getScore(st,key);inp.setAttribute('aria-label','Nouveau score');b.replaceWith(inp);inp.focus();inp.select();
+    let done=false;const commit=()=>{if(done)return;done=true;const v=parseInt(inp.value.replace('−','-'),10);if(!isNaN(v)&&v!==getScore(st,key))setScore(st,key,v);else refreshScores()};
+    inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;refreshScores()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation());return true}
+  return false}
+function renderBoard(){tray.querySelectorAll('.board,.bempty').forEach(e=>e.remove());$('#hint').hidden=true;const E=entries();
+  if(!E.length){const d=document.createElement('div');d.className='bempty';d.textContent=S.scores.by==='teams'?'Formez d’abord des équipes dans l’onglet Équipes.':'Ajoutez des joueurs ci-dessous ou dans l’onglet Équipes.';tray.append(d);return}
+  const sorted=[...new Set(E.map(x=>x.v))].sort((a,b)=>b-a),top=Math.max(...E.map(x=>x.v)),anyPts=E.some(x=>x.v!==0);
+  const d=document.createElement('div');d.className='board';
+  d.innerHTML=E.map(x=>{const rk=sorted.indexOf(x.v)+1;return`<div class="brow${anyPts&&x.v===top?' lead':''}"><span class="rk">${rk===1?'1er':rk+'e'}</span><span class="nm">${x.col?`<i style="--tc:${x.col}"></i>`:''}${esc(x.name)}</span>${scoreBtns(x.st,x.key,x.v)}</div>`}).join('');
+  d.addEventListener('click',e=>{scoreClick(e);e.stopPropagation()});tray.append(d)}
+let teKey='';
+function renderTeamEdit(){const box=$('#teamEdit'),T=S.teams;if(!T.res){box.innerHTML='';teKey='';return}
+  const key=T.res.length+'|'+S.scores.by;if(key===teKey&&box.contains(document.activeElement))return;
+  if(key!==teKey||!box.querySelector('input:focus')){teKey=key;
+    box.innerHTML=`<h3>Noms et scores des équipes</h3>`+T.res.map((t,i)=>`<div class="ter" style="--tc:${TCOL[i%TCOL.length]}"><i></i><input type="text" data-tn="${i}" value="${esc(T.tn[i]||'')}" placeholder="Équipe ${i+1}" aria-label="Nom de l’équipe ${i+1}" maxlength="30">${scoreBtns('t',i,S.scores.t[i]||0)}</div>`).join('')}}
+function addScorePlayers(){const inp=$('#sname'),parts=inp.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);if(!parts.length)return;
+  S.teams.names.push(...parts.map(x=>x.slice(0,40)));inp.value='';save();paint();renderBoard();inp.focus()}
 function whoStarts(){
   audioOn();const T=S.teams;if(!T.res){toast('Formez d’abord les équipes');return}
   if(S.tab!=='equipes'){S.tab='equipes';paint();restore()}
@@ -312,7 +388,7 @@ function whoStarts(){
   const tr=tray.getBoundingClientRect();if(tr.top<0||tr.bottom>innerHeight-80)tray.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   const k=T.res.length,win=rnd(k),steps=reduce?0:k*3+win+1,my=++token,els=[...tray.querySelectorAll('.team')];
   T.first=null;markWin(-1);vib();rolling();
-  const end=()=>{T.first=win;markWin(win);const html=teamsHtml();showResult(html);S.last.equipes={html};addHist('Qui commence ?',T.res[win].join(', '),`Équipe ${win+1}`);paint();save()};
+  const end=()=>{T.first=win;markWin(win);const html=teamsHtml();showResult(html);S.last.equipes={html};addHist('Qui commence ?',T.res[win].join(', '),tname(win));paint();save()};
   if(!steps){end();return}
   let i=0;const tick=()=>{if(my!==token)return;els.forEach((e,j)=>e.classList.toggle('hl',j===i%k));hit(260);
     if(i>=steps-1){setTimeout(()=>{if(my===token)end()},350);return}
@@ -387,7 +463,7 @@ function timerAlt(){const T=S.timer;
   wakeLock(T.sab.run||T.chr.run);vib();paint();save();tickTimer()}
 function timerReset(){const T=S.timer;if(T.mode==='sab')Object.assign(T.sab,{run:false,t0:0,acc:0,done:false});else Object.assign(T.chr,{run:false,t0:0,acc:0,laps:[]});wakeLock(T.sab.run||T.chr.run);paint();save();tickTimer()}
 
-function go(){audioOn();const r=tray.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-80)tray.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});({des:rollDice,fate:rollFate,cartes:drawCards,oracle:askOracle,equipes:formTeams,roue:spinWheel,temps:timerGo})[S.tab]()}
+function go(){audioOn();const r=tray.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-80)tray.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});({des:rollDice,fate:rollFate,cartes:drawCards,oracle:askOracle,equipes:formTeams,points:undoScore,roue:spinWheel,temps:timerGo})[S.tab]()}
 
 /* ---------- événements ---------- */
 async function init(){
@@ -395,20 +471,25 @@ async function init(){
   try{D3=create3D(tray)}catch(e){D3=null}
   if(!Array.isArray(S.cards.deck))S.cards.deck=fullDeck(S.cards.type);
   build();paint();restore();
+  $('#teamEdit').addEventListener('click',e=>{scoreClick(e)});
+  $('#teamEdit').addEventListener('input',e=>{const i=e.target.dataset.tn;if(i===undefined)return;S.teams.tn[+i]=e.target.value;save();if(tray.querySelector('.teams'))tray.querySelectorAll('.team h3')[+i].firstChild.textContent=tname(+i);if(S.last.equipes&&S.teams.res)S.last.equipes.html=teamsHtml()});
+  $('#sname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addScorePlayers()}});
   document.addEventListener('click',e=>{
     const t=e.target.closest('button');if(!t)return;
-    if(t.dataset.tab){if(S.tab!==t.dataset.tab){token++;S.tab=t.dataset.tab;paint();restore();save()}return}
+    if(t.dataset.tab){if(S.tab!==t.dataset.tab){token++;S.tab=t.dataset.tab;paint();restore();save()}t.scrollIntoView({inline:'nearest',block:'nearest'});return}
     const stp=t.closest('.step');if(stp&&t.dataset.d){const k=stp.dataset.k,[mn,mx]=STEP[k],dd=+t.dataset.d*(k==='timer.sec'?5:1);let nv=g(k)+dd;if(k==='timer.sec'&&nv>55){nv=0;S.timer.min=Math.min(99,S.timer.min+1)}else if(k==='timer.sec'&&nv<0){if(S.timer.min>0){S.timer.min--;nv=55}else nv=0}st(k,Math.max(mn,Math.min(mx,nv)));paint();save();tickTimer();return}
     if(t.dataset.dur){const v=+t.dataset.dur;S.timer.min=Math.floor(v/60);S.timer.sec=v%60;paint();save();tickTimer();return}
     const ch=t.closest('.chips[data-k],.seg[data-k]');if(ch&&t.dataset.v!==undefined){const k=ch.dataset.k,v=isNaN(+t.dataset.v)?t.dataset.v:+t.dataset.v;
+      if(k==='scores.by'){st(k,v);paint();restore();save();return}
       if(k==='timer.mode'||k==='wheel.style'){st(k,v);paint();restore();save();return}
-      if(k==='cards.type'&&v!==S.cards.type){S.cards.type=v;S.cards.deck=fullDeck(v);delete S.last.cartes;st(k,v);paint();restore();save();return}
+      if((k==='cards.type'&&v!==S.cards.type)||(k==='cards.tset'&&v!==S.cards.tset)){st(k,v);S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;paint();restore();save();return}
       st(k,v);paint();save();return}
     if(t.dataset.add){const tot=DICE.reduce((a,d)=>a+S.dice.c[d.k]*(d.k==='d100'?2:1),0);if(tot+(t.dataset.add==='d100'?2:1)>30){toast('30 dés au maximum sur le tapis');return}S.dice.c[t.dataset.add]++;paint();save();return}
     if(t.dataset.rm!==undefined){S.teams.names.splice(+t.dataset.rm,1);paint();save();return}
     if(t.dataset.sub){S.dice.c[t.dataset.sub]=Math.max(0,S.dice.c[t.dataset.sub]-1);paint();save();return}
     switch(t.id){
       case'go':go();break;
+      case'adv':case'dis':for(const k in S.dice.c)S.dice.c[k]=0;S.dice.c.d20=2;S.dice.mode=t.id==='adv'?'best':'worst';paint();save();toast(t.id==='adv'?'2d20, on garde le meilleur':'2d20, on garde le pire');break;
       case'resetDice':for(const k in S.dice.c)S.dice.c[k]=0;S.dice.mod=0;paint();save();break;
       case'shuffle':S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;audioOn();shuffleSound();paint();restore();save();toast('Paquet mélangé');break;
       case'alt':if(S.tab==='temps')timerAlt();else whoStarts();break;
@@ -419,15 +500,23 @@ async function init(){
       case'padd':addPlayers();break;
       case'pclear':S.teams.names=[];paint();save();break;
       case'clearHist':S.hist=[];paint();save();break;
+      case'saddb':addScorePlayers();break;
+      case'sreset':if(t.dataset.ok){S.scores.p={};S.scores.t=[];S.scores.undo=[];delete t.dataset.ok;t.textContent='Remettre les scores à zéro';refreshScores();toast('Scores remis à zéro')}else{t.dataset.ok=1;t.textContent='Confirmer la remise à zéro ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Remettre les scores à zéro'},3500)}break;
       case'snd':S.sound=!S.sound;if(S.sound)audioOn();paint();save();break}});
-  tray.addEventListener('click',go);
+  tray.addEventListener('click',e=>{if(S.tab==='cartes'){const c=e.target.closest('.tcard.up');if(c){tarotZoom(+c.dataset.i);return}}if((S.tab==='des'||S.tab==='fate')&&D3&&S.last[S.tab]?.items){const i=D3.pick(e.clientX,e.clientY);if(i>=0){rerollOne(i);return}if(D3.isBusy())return}go()});
   $('#wnames').addEventListener('change',e=>{S.wheel.names=e.target.checked;paint();if(S.tab==='roue')renderWheel();save()});
   document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
   const fsOK=document.fullscreenEnabled||document.webkitFullscreenEnabled,installed=matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches||navigator.standalone;
   $('#fs').hidden=!fsOK||installed;
   if(S.timer.sab.run||S.timer.chr.run)wakeLock(true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.timer.sab.run||S.timer.chr.run))wakeLock(true)});
+  $('#dones').addEventListener('change',e=>{S.dice.ones=e.target.checked;save()});
+  $('#dexp').addEventListener('change',e=>{S.dice.exp=e.target.checked;save()});
   $('#fcmp').addEventListener('change',e=>{S.fate.cmp=e.target.checked;paint();save()});
+  $('#trev').addEventListener('change',e=>{S.cards.trev=e.target.checked;save()});
+  $('#zoom').addEventListener('click',e=>{if(e.target.id==='zoom'||e.target.id==='zclose')$('#zoom').hidden=true});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#zoom').hidden=true});
+  $('#result').addEventListener('click',e=>{const li=e.target.closest('[data-z]');if(li&&S.tab==='cartes')tarotZoom(+li.dataset.z)});
   $('#crep').addEventListener('change',e=>{S.cards.rep=e.target.checked;if(!e.target.checked)S.cards.deck=fullDeck(S.cards.type);paint();if(S.tab==='cartes')showPile();save()});
   $('#pname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPlayers()}});
   $('#pname').addEventListener('paste',()=>setTimeout(()=>{if(/[,;\n]/.test($('#pname').value))addPlayers()},0));
