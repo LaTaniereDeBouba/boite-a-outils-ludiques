@@ -16,13 +16,15 @@ const DEF={tab:'des',sound:true,
   cards:{type:52,n:1,rep:false,deck:null,tset:'all',trev:true,spread:'free'},
   oracle:{q:'',lik:0},teams:{names:[],n:2,res:null,first:null,tn:[]},
   scores:{by:'players',step:1,p:{},t:[],undo:[]},
-  wheel:{style:'bottle',names:false,angle:0,mode:'dir',src:'players',q:'payer la tournée',fair:false,done:{},qa:0},
+  roster:[],
+  wheel:{style:'bottle',names:false,angle:0,mode:'qui',src:'players',q:'payer la tournée',fair:false,done:{},qa:0},
   timer:{mode:'sab',min:1,sec:0,sab:{run:false,t0:0,acc:0,done:false},chr:{run:false,t0:0,acc:0,laps:[]}},hist:[],last:{}};
 let S;
 const KEY='des-cartes-v1';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const loadLS=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}};
 function merge(d){const o=JSON.parse(JSON.stringify(DEF));for(const k in d){if(o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])&&d[k]&&typeof d[k]==='object')Object.assign(o[k],d[k]);else if(k in o)o[k]=d[k]}
+  o.roster=[...new Set([...(Array.isArray(o.roster)?o.roster:[]),...(o.teams.names||[])])];
   o.dice.c=Object.assign({},DEF.dice.c,o.dice.c);o.timer.sab=Object.assign({},DEF.timer.sab,o.timer.sab);o.timer.chr=Object.assign({},DEF.timer.chr,o.timer.chr);return o}
 const g=k=>k.split('.').reduce((o,p)=>o[p],S);
 const st=(k,v)=>{const[a,b]=k.split('.');S[a][b]=v};
@@ -198,7 +200,7 @@ const LAD={8:'Légendaire',7:'Épique',6:'Fantastique',5:'Superbe',4:'Excellent'
 const lad=v=>v>8?'Au-delà du légendaire':v<-4?'Abominable':LAD[v];
 const STEP={'dice.mod':[-50,50,v=>sg(v)],'dice.thr':[2,100,v=>'≥ '+v],'fate.n':[1,8,v=>String(v)],'fate.skill':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'fate.bonus':[-12,12,v=>sg(v)],'fate.diff':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'cards.n':[1,10,v=>String(v)],'teams.n':[2,12,v=>String(v)],'timer.min':[0,99,v=>v+'<small>min</small>'],'timer.sec':[0,55,v=>String(v).padStart(2,'0')+'<small>s</small>']};
 const CHIPS={'dice.mod':[-4,-3,-2,-1,0,1,2,3,4],'fate.bonus':[-2,-1,0,1,2,4]};
-const SEGS={'scores.by':[['players','Joueurs'],['teams','Équipes']],'scores.step':[[1,'±1'],[5,'±5'],[10,'±10']],'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'wheel.mode':[['dir','Bouteille / flèche'],['qui','Qui va… ?']],'wheel.src':[['players','Joueurs'],['teams','Équipes']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé'],['succ','Réussites']],'cards.type':[[32,'32'],[52,'52'],[54,'54 + jokers'],['tarot','Tarot']],'cards.tset':[['all','78 cartes'],['maj','22 arcanes majeurs']],'cards.spread':[['free','Libre'],['cross','Croix (5)']]};
+const SEGS={'scores.by':[['players','Joueurs'],['teams','Équipes']],'scores.step':[[1,'±1'],[5,'±5'],[10,'±10']],'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'wheel.mode':[['qui','Qui va… ?'],['dir','Bouteille / flèche']],'wheel.src':[['players','Joueurs'],['teams','Équipes']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé'],['succ','Réussites']],'cards.type':[[32,'32'],[52,'52'],[54,'54 + jokers'],['tarot','Tarot']],'cards.tset':[['all','78 cartes'],['maj','22 arcanes majeurs']],'cards.spread':[['free','Libre'],['cross','Croix (5)']]};
 const LIKP={'-2':'1 chance sur 6','-1':'2 chances sur 6','0':'3 chances sur 6','1':'4 chances sur 6','2':'5 chances sur 6'};
 const TABS={des:'Dés',fate:'Fate',cartes:'Cartes',oracle:'Oracle',equipes:'Équipes',roue:'Roue',temps:'Temps'};
 const HINT={des:'Touchez le tapis ou le bouton rouge pour lancer',fate:'Touchez le tapis ou le bouton rouge pour lancer',cartes:'Touchez le tapis pour tirer',oracle:'Touchez le tapis pour consulter l’oracle',equipes:'Ajoutez les joueurs, puis formez les équipes',roue:'',temps:'',points:''};
@@ -225,17 +227,17 @@ function paint(){
   $('#snd').setAttribute('aria-pressed',S.sound);
   const f=formula();
   $('#go').textContent={des:f?'Lancer '+f:'Choisissez des dés',fate:`Lancer ${S.fate.n}dF`,cartes:isT()&&S.cards.spread==='cross'?'Tirer la croix':`Tirer ${S.cards.n} carte${S.cards.n>1?'s':''}`,oracle:'Consulter l’oracle',equipes:S.teams.res?'Remélanger':'Former les équipes',roue:'',temps:'',points:S.scores.undo.length?'Annuler':'Rien à annuler'}[S.tab];
-  renderTeamEdit();$('#sadd').hidden=S.scores.by!=='players';
+  renderTeamEdit();$('#pRoster').hidden=S.scores.by!=='players';$('#pTeamNote').hidden=!(S.scores.by==='players'&&S.teams.res);
   const alt=altLabel();$('#alt').hidden=!alt;if(alt)$('#alt').textContent=alt;
   if(S.tab==='temps')$('#go').textContent=goTimerLabel();
   if(S.tab==='roue')$('#go').textContent=S.wheel.mode==='qui'?'Lancer la roue':S.wheel.style==='bottle'?'Faire tourner la bouteille':'Faire tourner la flèche';
   paintQui();
-  $('#wnames').checked=S.wheel.names;$('#wnote').hidden=!(S.wheel.names&&!S.teams.names.length);
+  $('#wnames').checked=S.wheel.names;$('#dRoster').hidden=!S.wheel.names;$('#qRoster').hidden=S.wheel.src!=='players';
   $('#sabOpts').hidden=S.timer.mode!=='sab';$('#tlap').hidden=S.timer.mode!=='chr';
   const dur=S.timer.min*60+S.timer.sec;$$('#durChips button').forEach(b=>b.classList.toggle('on',+b.dataset.dur===dur));
   $('#laps').innerHTML=S.timer.mode==='chr'?S.timer.chr.laps.map((l,i,a)=>`<li><span>Tour ${i+1}</span><b>${fmt(l,1)}</b><small>+${fmt(l-(a[i-1]||0),1)}</small></li>`).reverse().join(''):'';
   $('#hint').textContent=HINT[S.tab];
-  const T=S.teams,np=T.names.length;$('#players').innerHTML=np?T.names.map((n,i)=>`<span class="pl"><button class="pn" data-ren="${i}" aria-label="Renommer ${esc(n)}">${esc(n)}</button><button data-rm="${i}" aria-label="Retirer ${esc(n)}">×</button></span>`).join(''):'<span class="empty">Aucun joueur pour l’instant.</span>';
+  const T=S.teams,np=T.names.length;renderRosters();
   const lo=Math.floor(np/T.n),hi=Math.ceil(np/T.n);$('#tsize').textContent=np<T.n?`${np} joueur${np>1?'s':''} : pas assez pour ${T.n} équipes`:`${np} joueurs : équipes de ${lo===hi?lo:lo+' ou '+hi}`;
   const h=S.hist;$('#hist').innerHTML=h.length?h.map(x=>`<li><time>${esc(x.t)}</time><span><span class="hk">${esc(x.k)}</span><span class="hd">${esc(x.d)}</span></span><span class="hr">${esc(x.r)}</span></li>`).join(''):'<li class="empty">Vos tirages apparaîtront ici.</li>'}
 function showResult(html){$('#result').innerHTML=html}
@@ -376,7 +378,7 @@ function markWin(i){tray.querySelectorAll('.team').forEach((t,k)=>{t.classList.r
 function teamsHtml(){const T=S.teams;return`<div class="big" style="font-size:clamp(28px,7vw,42px)">${T.res.length} équipes</div><div class="det">${T.res.map((t,i)=>`<b>${esc(tname(i))}</b> : ${t.map(esc).join(', ')}`).join('<br>')}</div>`+(T.first!=null?`<span class="pill st">${esc(tname(T.first))} commence</span>`:'')}
 function formTeams(){
   const T=S.teams,names=T.names.slice();
-  if(names.length<2){toast('Ajoutez au moins 2 joueurs');$('#pname').focus();return}
+  if(names.length<2){toast(S.roster.length>=2?'Cochez au moins 2 joueurs':'Ajoutez au moins 2 joueurs');$('#eRoster .rin').focus();return}
   if(T.n>names.length){toast(`Il faut au moins ${T.n} joueurs pour ${T.n} équipes`);return}
   for(let i=names.length-1;i>0;i--){const j=rnd(i+1);[names[i],names[j]]=[names[j],names[i]]}
   let res=Array.from({length:T.n},()=>[]);names.forEach((n,i)=>res[i%T.n].push(n));
@@ -387,7 +389,8 @@ function formTeams(){
 const tname=i=>(S.teams.tn[i]||'').trim()||`Équipe ${i+1}`;
 /* ---------- scores ---------- */
 function entries(){const C=S.scores;if(C.by==='teams')return(S.teams.res||[]).map((_,i)=>({st:'t',key:i,name:tname(i),col:TCOL[i%TCOL.length],v:C.t[i]||0}));
-  return S.teams.names.map(n=>({st:'p',key:n,name:n,v:C.p[n]||0}))}
+  return scorePlayers().map(n=>({st:'p',key:n,name:n,v:C.p[n]||0}))}
+function scorePlayers(){const T=S.teams,l=[];(T.res||[]).forEach(t=>t.forEach(n=>{if(!l.includes(n))l.push(n)}));T.names.forEach(n=>{if(!l.includes(n))l.push(n)});return l}
 function getScore(st,key){return st==='t'?(S.scores.t[key]||0):(S.scores.p[key]||0)}
 function setScore(st,key,v,noUndo){const C=S.scores;if(!noUndo){C.undo.push({st,key,prev:getScore(st,key)});if(C.undo.length>60)C.undo.shift()}
   if(st==='t')C.t[key]=v;else C.p[key]=v;save();refreshScores()}
@@ -403,18 +406,16 @@ function scoreClick(e){const b=e.target.closest('button');if(!b||!b.dataset.st)r
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;refreshScores()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation());return true}
   return false}
 function renderBoard(){tray.querySelectorAll('.board,.bempty').forEach(e=>e.remove());$('#hint').hidden=true;const E=entries();
-  if(!E.length){const d=document.createElement('div');d.className='bempty';d.textContent=S.scores.by==='teams'?'Formez d’abord des équipes dans l’onglet Équipes.':'Ajoutez des joueurs ci-dessous ou dans l’onglet Équipes.';tray.append(d);return}
+  if(!E.length){const d=document.createElement('div');d.className='bempty';d.textContent=S.scores.by==='teams'?'Formez d’abord des équipes dans l’onglet Équipes.':'Cochez ou ajoutez des joueurs ci-dessous.';tray.append(d);return}
   const sorted=[...new Set(E.map(x=>x.v))].sort((a,b)=>b-a),top=Math.max(...E.map(x=>x.v)),anyPts=E.some(x=>x.v!==0);
   const d=document.createElement('div');d.className='board';
-  d.innerHTML=E.map(x=>{const rk=sorted.indexOf(x.v)+1;return`<div class="brow${anyPts&&x.v===top?' lead':''}"><span class="rk">${rk===1?'1er':rk+'e'}</span><span class="nm">${x.col?`<i style="--tc:${x.col}"></i>`:''}${x.st==='p'?`<button class="pn" data-ren="${S.teams.names.indexOf(x.key)}" aria-label="Renommer ${esc(x.name)}">${esc(x.name)}</button>`:esc(x.name)}</span>${scoreBtns(x.st,x.key,x.v)}</div>`}).join('');
+  d.innerHTML=E.map(x=>{const rk=sorted.indexOf(x.v)+1;return`<div class="brow${anyPts&&x.v===top?' lead':''}"><span class="rk">${rk===1?'1er':rk+'e'}</span><span class="nm">${x.col?`<i style="--tc:${x.col}"></i>`:''}${x.st==='p'?`<button class="pn" data-ren="${esc(x.key)}" aria-label="Renommer ${esc(x.name)}">${esc(x.name)}</button>`:esc(x.name)}</span>${scoreBtns(x.st,x.key,x.v)}</div>`}).join('');
   d.addEventListener('click',e=>{const r=e.target.closest('[data-ren]');if(r)renameUI(r);else scoreClick(e);e.stopPropagation()});tray.append(d)}
 let teKey='';
 function renderTeamEdit(){const box=$('#teamEdit'),T=S.teams;if(!T.res){box.innerHTML='';teKey='';return}
   const key=T.res.length+'|'+S.scores.by;if(key===teKey&&box.contains(document.activeElement))return;
   if(key!==teKey||!box.querySelector('input:focus')){teKey=key;
     box.innerHTML=`<h3>Noms et scores des équipes</h3>`+T.res.map((t,i)=>`<div class="ter" style="--tc:${TCOL[i%TCOL.length]}"><i></i><input type="text" data-tn="${i}" value="${esc(T.tn[i]||'')}" placeholder="Équipe ${i+1}" aria-label="Nom de l’équipe ${i+1}" maxlength="30">${scoreBtns('t',i,S.scores.t[i]||0)}</div>`).join('')}}
-function addScorePlayers(){const inp=$('#sname'),parts=inp.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);if(!parts.length)return;
-  S.teams.names.push(...parts.map(x=>x.slice(0,40)));inp.value='';save();paint();renderBoard();inp.focus()}
 function whoStarts(){
   audioOn();const T=S.teams;if(!T.res){toast('Formez d’abord les équipes');return}
   if(S.tab!=='equipes'){S.tab='equipes';paint();restore()}
@@ -429,18 +430,45 @@ function whoStarts(){
     i++;setTimeout(tick,60+Math.pow(i/steps,2.2)*380)};
   tick()}
 // Renommer un joueur : le score, les équipes déjà formées et la roue suivent le nouveau nom
-function renamePlayer(i,nv){const T=S.teams,old=T.names[i];nv=nv.trim().slice(0,40);if(!nv||nv===old)return false;
-  if(T.names.some((n,j)=>j!==i&&n.toLowerCase()===nv.toLowerCase())){toast('Ce nom est déjà pris');return false}
-  T.names[i]=nv;const C=S.scores;if(old in C.p){C.p[nv]=C.p[old];delete C.p[old]}C.undo.forEach(u=>{if(u.st==='p'&&u.key===old)u.key=nv});
-  if(T.res){T.res=T.res.map(t=>t.map(n=>n===old?nv:n));if(S.last.equipes)S.last.equipes.html=teamsHtml()}
+function renamePlayer(old,nv){const T=S.teams;nv=nv.trim().slice(0,40);if(!nv||nv===old)return false;
+  if(S.roster.some(n=>n!==old&&n.toLowerCase()===nv.toLowerCase())){toast('Ce nom est déjà pris');return false}
+  const sw=a=>a.map(n=>n===old?nv:n);S.roster=sw(S.roster);if(!S.roster.includes(nv))S.roster.push(nv);T.names=sw(T.names);
+  const C=S.scores;if(old in C.p){C.p[nv]=C.p[old];delete C.p[old]}C.undo.forEach(u=>{if(u.st==='p'&&u.key===old)u.key=nv});
+  for(const q in S.wheel.done)S.wheel.done[q]=sw(S.wheel.done[q]);
+  if(T.res){T.res=T.res.map(sw);if(S.last.equipes)S.last.equipes.html=teamsHtml()}
   save();return true}
-function renameUI(btn){const i=+btn.dataset.ren;if(!(i>=0))return;const inp=document.createElement('input');inp.type='text';inp.className='pren';inp.value=S.teams.names[i];inp.maxLength=40;inp.setAttribute('aria-label','Nouveau nom');
-  inp.style.width=`min(70vw,${Math.max(6,S.teams.names[i].length+2)}ch)`;inp.style.minWidth='90px';inp.addEventListener('input',()=>inp.style.width=`min(70vw,${Math.max(6,inp.value.length+2)}ch)`);btn.replaceWith(inp);inp.focus();inp.select();let done=false;
-  const after=()=>{paint();if(S.tab==='points')renderBoard();else if(S.tab==='equipes'&&S.teams.res){const tr=tray.querySelector('.teams');if(tr){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}if(S.last.equipes)showResult(S.last.equipes.html)}else if(S.tab==='roue')renderWheel()};
-  const commit=()=>{if(done)return;done=true;if(renamePlayer(i,inp.value))toast('Nom modifié');after()};
+function trayRefresh(){if(S.tab==='points')renderBoard();else if(S.tab==='equipes'&&S.teams.res){if(tray.querySelector('.teams')){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}if(S.last.equipes)showResult(S.last.equipes.html)}else if(S.tab==='roue')renderWheel()}
+function renameUI(btn){const old=btn.dataset.ren;if(!old)return;const inp=document.createElement('input');inp.type='text';inp.className='pren';inp.value=old;inp.maxLength=40;inp.setAttribute('aria-label','Nouveau nom');
+  inp.style.width=`min(70vw,${Math.max(6,old.length+2)}ch)`;inp.style.minWidth='90px';inp.addEventListener('input',()=>inp.style.width=`min(70vw,${Math.max(6,inp.value.length+2)}ch)`);btn.replaceWith(inp);inp.focus();inp.select();let done=false;
+  const after=()=>{paint();trayRefresh()};
+  const commit=()=>{if(done)return;done=true;if(renamePlayer(old,inp.value))toast('Nom modifié');after()};
   inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;after()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation())}
-function addPlayers(){const inp=$('#pname'),parts=inp.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);if(!parts.length)return;
-  S.teams.names.push(...parts.map(x=>x.slice(0,40)));inp.value='';paint();save();inp.focus()}
+/* ---------- habitués : liste commune de joueurs à cocher ---------- */
+let rEdit=false;
+const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function renderRosters(){const R=S.roster,on=new Set(S.teams.names),k=S.teams.names.length;
+  $$('.roster').forEach(box=>{const ch=box.querySelector('.rchips');
+    ch.innerHTML=R.length?R.map(n=>rEdit?`<span class="pl"><button class="pn" data-ren="${esc(n)}" aria-label="Renommer ${esc(n)}">${esc(n)}</button><button data-rdel="${esc(n)}" aria-label="Retirer ${esc(n)} des habitués">×</button></span>`
+      :`<button class="rc${on.has(n)?' on':''}" data-rt="${esc(n)}" aria-pressed="${on.has(n)}">${CHECK}<span>${esc(n)}</span></button>`).join(''):'<span class="empty">Aucun joueur pour l’instant : ajoutez-en ci-dessus.</span>';
+    box.querySelector('.rcount').textContent=R.length?(rEdit?'Touchez un nom pour le corriger, × pour le retirer':`${k} joueur${k>1?'s':''} sur ${R.length}`):'';
+    box.querySelectorAll('[data-rall]').forEach(b=>b.hidden=rEdit||!R.length);
+    const ed=box.querySelector('.redit');ed.hidden=!R.length&&!rEdit;ed.textContent=rEdit?'Terminé':'Modifier la liste';ed.classList.toggle('on',rEdit);
+    const cl=box.querySelector('.rclear');cl.hidden=!rEdit||!R.length})}
+function setPresent(list){S.teams.names=S.roster.filter(n=>list.includes(n))}
+function rosterChanged(){paint();save();trayRefresh()}
+function rosterAdd(inp){const parts=inp.value.split(/[,;\n]+/).map(x=>x.trim().slice(0,40)).filter(Boolean);if(!parts.length)return;
+  const pres=S.teams.names.slice();let dup=0;
+  for(const n of parts){const ex=S.roster.find(x=>x.toLowerCase()===n.toLowerCase());if(ex){dup++;if(!pres.includes(ex))pres.push(ex)}else{S.roster.push(n);pres.push(n)}}
+  setPresent(pres);inp.value='';if(dup)toast(dup>1?'Déjà dans la liste : cochés':'Déjà dans la liste : coché');rosterChanged();inp.focus()}
+function rosterClick(t){
+  if(t.dataset.rt!==undefined){const n=t.dataset.rt,pres=S.teams.names.slice(),i=pres.indexOf(n);if(i>=0)pres.splice(i,1);else pres.push(n);setPresent(pres);rosterChanged();return true}
+  if(t.dataset.rall!==undefined){setPresent(t.dataset.rall==='1'?S.roster.slice():[]);rosterChanged();return true}
+  if(t.classList.contains('redit')){rEdit=!rEdit;renderRosters();return true}
+  if(t.dataset.ren!==undefined){renameUI(t);return true}
+  if(t.dataset.rdel!==undefined){const n=t.dataset.rdel;S.roster=S.roster.filter(x=>x!==n);S.teams.names=S.teams.names.filter(x=>x!==n);if(!S.roster.length)rEdit=false;rosterChanged();toast(`${n} retiré${''} de la liste`);return true}
+  if(t.classList.contains('rclear')){if(t.dataset.ok){S.roster=[];S.teams.names=[];rEdit=false;rosterChanged();toast('Liste des joueurs vidée')}else{t.dataset.ok=1;t.textContent='Confirmer : tout effacer ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Vider la liste'},3500)}return true}
+  if(t.classList.contains('radd')){rosterAdd(t.closest('.roster').querySelector('.rin'));return true}
+  return false}
 /* ---------- roue / bouteille ---------- */
 let wheelTok=0;
 const BOTTLE='<g class="ptr"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#0b4a25"/><stop offset=".35" stop-color="#3fb36a"/><stop offset=".55" stop-color="#1f7a42"/><stop offset="1" stop-color="#083a1d"/></linearGradient></defs><path d="M-7 -58 L-7 -30 C-7 -18 -20 -14 -20 2 L-20 62 C-20 68 -16 72 -10 72 L10 72 C16 72 20 68 20 62 L20 2 C20 -14 7 -18 7 -30 L7 -58Z" fill="url(#gl)" stroke="#062a14" stroke-width="1.5"/><rect x="-8.5" y="-70" width="17" height="13" rx="3" fill="#e5bf6c" stroke="#7a5b17"/><rect x="-20" y="18" width="40" height="30" fill="#f4eddc"/><text x="0" y="37" text-anchor="middle" font-size="10" font-weight="800" fill="#c8102e" font-family="Cinzel,serif">XO</text><path d="M-13 -2 L-13 60" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/></g>';
@@ -460,7 +488,7 @@ function spinWheel(){if(S.wheel.mode==='qui'){spinQui();return}
   tray.querySelectorAll('.wn').forEach(t=>t.classList.remove('on'));rolling();vib();let lastTick=Math.floor(a0/(n?360/n:30));
   const end=a=>{if(dur)sChime();W.angle=((a%360)+360)%360;ptr.setAttribute('transform',`rotate(${W.angle})`);
     let big,det;if(n){const i=Math.round(W.angle/(360/n))%n;tray.querySelector(`.wn[data-i="${i}"]`)?.classList.add('on');big=esc(names[i]);det=`${W.style==='bottle'?'La bouteille':'La flèche'} désigne ce joueur.`;addHist(W.style==='bottle'?'Bouteille':'Flèche','',names[i])}
-    else{const h=Math.round(W.angle/30)%12||12;big=`Vers ${h} h`;det=`${W.style==='bottle'?'Le goulot de la bouteille':'La pointe de la flèche'} indique la direction de ${h} h, comme sur un cadran d’horloge.`;addHist(W.style==='bottle'?'Bouteille':'Flèche','',`${h} h`)}
+    else{showResult('');delete S.last.roue;paint();save();return}
     const html=`<div class="big">${big}</div><div class="det">${det}</div>`;showResult(html);S.last.roue={html};paint();save()};
   if(!dur){end(a0+extra);return}
   const step=now=>{if(my!==wheelTok)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3.4),a=a0+extra*e;ptr.setAttribute('transform',`rotate(${a})`);
@@ -561,7 +589,6 @@ async function init(){
   build();paint();restore();
   $('#teamEdit').addEventListener('click',e=>{scoreClick(e)});
   $('#teamEdit').addEventListener('input',e=>{const i=e.target.dataset.tn;if(i===undefined)return;S.teams.tn[+i]=e.target.value;save();if(tray.querySelector('.teams'))tray.querySelectorAll('.team h3')[+i].firstChild.textContent=tname(+i);if(S.last.equipes&&S.teams.res)S.last.equipes.html=teamsHtml()});
-  $('#sname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addScorePlayers()}});
   document.addEventListener('click',e=>{
     const t=e.target.closest('button');if(!t)return;
     if(t.dataset.tab){if(S.tab!==t.dataset.tab){token++;S.tab=t.dataset.tab;paint();restore();save()}t.scrollIntoView({inline:'nearest',block:'nearest'});return}
@@ -573,8 +600,7 @@ async function init(){
       if((k==='cards.type'&&v!==S.cards.type)||(k==='cards.tset'&&v!==S.cards.tset)){st(k,v);S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;paint();restore();save();return}
       st(k,v);paint();save();return}
     if(t.dataset.add){const tot=DICE.reduce((a,d)=>a+S.dice.c[d.k]*(d.k==='d100'?2:1),0);if(tot+(t.dataset.add==='d100'?2:1)>30){toast('30 dés au maximum sur le tapis');return}S.dice.c[t.dataset.add]++;paint();save();return}
-    if(t.dataset.ren!==undefined&&t.closest('#players')){renameUI(t);return}
-    if(t.dataset.rm!==undefined){S.teams.names.splice(+t.dataset.rm,1);paint();save();return}
+    if(t.closest('.roster')&&rosterClick(t))return;
     if(t.dataset.sub){S.dice.c[t.dataset.sub]=Math.max(0,S.dice.c[t.dataset.sub]-1);paint();save();return}
     switch(t.id){
       case'go':go();break;
@@ -586,10 +612,7 @@ async function init(){
       case'treset':timerReset();break;
       case'tlap':if(S.timer.chr.run){S.timer.chr.laps.push(el(S.timer.chr));paint();save()}break;
       case'fs':toggleFS();break;
-      case'padd':addPlayers();break;
-      case'pclear':S.teams.names=[];paint();save();break;
       case'clearHist':S.hist=[];paint();save();break;
-      case'saddb':addScorePlayers();break;
       case'sreset':if(t.dataset.ok){S.scores.p={};S.scores.t=[];S.scores.undo=[];delete t.dataset.ok;t.textContent='Remettre les scores à zéro';refreshScores();toast('Scores remis à zéro')}else{t.dataset.ok=1;t.textContent='Confirmer la remise à zéro ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Remettre les scores à zéro'},3500)}break;
       case'snd':S.sound=!S.sound;if(S.sound)audioOn();paint();save();break}});
   tray.addEventListener('click',e=>{if(S.tab==='cartes'){const c=e.target.closest('.tcard.up');if(c){tarotZoom(+c.dataset.i);return}}if((S.tab==='des'||S.tab==='fate')&&D3&&S.last[S.tab]?.items){const i=D3.pick(e.clientX,e.clientY);if(i>=0){rerollOne(i);return}if(D3.isBusy())return}go()});
@@ -613,8 +636,19 @@ async function init(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#zoom').hidden=true});
   $('#result').addEventListener('click',e=>{const li=e.target.closest('[data-z]');if(li&&S.tab==='cartes')tarotZoom(+li.dataset.z)});
   $('#crep').addEventListener('change',e=>{S.cards.rep=e.target.checked;if(!e.target.checked)S.cards.deck=fullDeck(S.cards.type);paint();if(S.tab==='cartes')showPile();save()});
-  $('#pname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPlayers()}});
-  $('#pname').addEventListener('paste',()=>setTimeout(()=>{if(/[,;\n]/.test($('#pname').value))addPlayers()},0));
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('rin')){e.preventDefault();rosterAdd(e.target)}});
+  document.addEventListener('paste',e=>{const t=e.target;if(t.classList?.contains('rin'))setTimeout(()=>{if(/[,;\n]/.test(t.value))rosterAdd(t)},0)});
+  // partage de l'appli par QR code
+  const APP_URL='https://latanieredebouba.github.io/boite-a-outils-ludiques/',shB=$('#shareBox');$('#shUrl').textContent=APP_URL;$('#shNative').hidden=!navigator.share;
+  $('#share').addEventListener('click',()=>{shB.hidden=false});
+  shB.addEventListener('click',e=>{if(e.target===shB||e.target.id==='shClose')shB.hidden=true});
+  $('#shCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(APP_URL);toast('Lien copié')}catch(e){toast('Copie impossible : appuyez longuement sur le lien')}});
+  $('#shNative').addEventListener('click',()=>{navigator.share({title:'Boîte à outils ludiques',text:'Dés, cartes, tarot, scores et minuteur pour nos parties :',url:APP_URL}).catch(()=>{})});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')shB.hidden=true});
+  // flèches de la barre d'onglets
+  const tabs=$('.tabs'),tl=$('.tarr.l'),tr=$('.tarr.r'),upd=()=>{const m=tabs.scrollWidth-tabs.clientWidth;tl.hidden=tabs.scrollLeft<8;tr.hidden=tabs.scrollLeft>m-8||m<=0};
+  tabs.addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();setTimeout(upd,300);
+  tl.addEventListener('click',()=>tabs.scrollBy({left:-tabs.clientWidth*.7,behavior:reduce?'auto':'smooth'}));tr.addEventListener('click',()=>tabs.scrollBy({left:tabs.clientWidth*.7,behavior:reduce?'auto':'smooth'}));
   let rw=tray.clientWidth,rh=tray.clientHeight,rt;
   const ro=new ResizeObserver(()=>{const W=tray.clientWidth,H=tray.clientHeight;if(W===rw&&H===rh)return;
     if(!raf&&bodies.length){bodies.forEach(b=>{b.x=Math.min(W-b.r,Math.max(b.r,b.x*W/rw));b.y=Math.min(H-b.r,Math.max(b.r,b.y*H/rh));setT(b)})}

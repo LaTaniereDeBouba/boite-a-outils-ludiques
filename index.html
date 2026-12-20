@@ -26,15 +26,29 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .d3{position:absolute;inset:0;width:100%;height:100%;display:block}
 button{font-family:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 4px;max-width:1240px;margin:auto}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;padding:14px 16px 4px;max-width:1240px;margin:auto}
 h1{font:700 clamp(26px,6vw,38px)/1.05 Cinzel,serif;margin:0}
 h1 small{display:block;font:500 15px/1.3 "Alegreya Sans",sans-serif;color:var(--mute);margin-top:4px}
-.hbtn{display:flex;gap:8px}
-#inst{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#241a05;font-weight:800}
+.hbtn{display:flex;gap:8px;flex:none;margin-left:auto}
+header h1{flex:1 1 200px;min-width:0}
+#inst span{white-space:nowrap}
+#inst{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#241a05;font:800 16px/1 "Alegreya Sans",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#inst[hidden]{display:none}
+#inst svg{width:18px;height:18px;flex:none}
+#share{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center}
+#share svg{width:22px;height:22px}
+#shareBox{position:fixed;inset:0;z-index:60;background:rgba(5,12,9,.96);display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+#shareBox .sin{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:22px 20px;max-width:360px;width:100%;text-align:center}
+#shareBox h3{font:700 22px/1.2 Cinzel,serif;margin:0 0 6px}
+#shareBox p{margin:0 0 14px;color:var(--mute);line-height:1.4}
+#shareBox img{display:block;width:min(70vw,240px);height:auto;margin:0 auto 12px;border-radius:12px;background:#fff;padding:8px;image-rendering:pixelated}
+#shareBox .url{font:700 14px/1.35 "Alegreya Sans",sans-serif;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;margin-bottom:14px;color:var(--ink)}
+#shareBox .sbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #snd{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center}
 #snd svg{width:24px;height:24px}
 #snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
-.tabs{position:sticky;top:env(safe-area-inset-top);overflow-x:auto;scrollbar-width:none;z-index:20;background:var(--bg);padding:8px 16px;display:grid;grid-template-columns:repeat(8,minmax(60px,1fr));gap:4px;max-width:1240px;margin:auto}
+.tabwrap{position:sticky;top:env(safe-area-inset-top);z-index:20;background:var(--bg)}
+.tabs{position:relative;overflow-x:auto;scrollbar-width:none;background:var(--bg);padding:8px 16px;display:grid;grid-template-columns:repeat(8,minmax(60px,1fr));gap:4px;max-width:1240px;margin:auto}
 .tabs button{min-height:52px;border-radius:12px;border:0;background:var(--bg2);color:var(--mute);font:700 12px/1.1 "Alegreya Sans",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px}
 .tabs svg{width:21px;height:21px}
 @media(min-width:600px){.tabs button{font-size:14px}}
@@ -177,6 +191,23 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
 .team.win{background:rgba(229,191,108,.22);border-color:var(--gold);transform:scale(1.03)}
 .team .badge{display:none;white-space:nowrap;background:var(--gold);color:#241a05;font:800 12px/1 "Alegreya Sans",sans-serif;padding:5px 8px;border-radius:999px}
 .team.win .badge{display:inline-block}
+.tarr{position:absolute;top:0;bottom:0;width:40px;border:0;z-index:2;display:grid;place-items:center;color:var(--gold);padding:0}
+.tarr svg{width:22px;height:22px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.tarr.l{left:0;background:linear-gradient(90deg,var(--bg) 35%,transparent)}
+.tarr.r{right:0;background:linear-gradient(-90deg,var(--bg) 35%,transparent)}
+.tarr.r svg{animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{transform:translateX(3px)}}
+.roster{margin:10px 0 4px}
+.rchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.rc{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mute);font:700 15px "Alegreya Sans",sans-serif}
+.rc svg{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);padding:1px;color:transparent;flex:none}
+.rc.on{background:var(--card);color:var(--ink);border-color:var(--gold)}
+.rc.on svg{background:var(--gold);border-color:var(--gold);color:#241a05}
+.rbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.rcount{font-size:14px;color:var(--mute)}
+.rbtns{display:flex;flex-wrap:wrap;gap:6px}
+.ghost.sm{min-height:36px;padding:0 12px;font-size:14px}
+.ghost.on{background:var(--gold);color:#241a05;border-color:var(--gold)}
 .addrow{display:flex;gap:8px}.addrow input{margin-top:0}.addrow .ghost{flex:none}
 .players{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .pl{display:inline-flex;align-items:center;gap:2px;background:var(--card);border-radius:999px;padding:0 0 0 12px;font-weight:700;max-width:100%}
@@ -247,7 +278,8 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
 <body>
 <header>
   <h1>Boîte à outils ludiques<small>Dés, cartes, tarot, scores, minuteur</small></h1>
-  <div class="hbtn"><button id="inst" hidden>Installer</button>
+  <div class="hbtn"><button id="inst" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Installer</span></button>
+  <button id="share" aria-label="Partager l’appli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M20 18v3M17 17v4"/></svg></button>
   <button id="fs" hidden aria-label="Plein écran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button id="snd" aria-pressed="true" aria-label="Son des dés">
     <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg>
@@ -255,7 +287,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
   </button></div>
 </header>
 
-<nav class="tabs" role="tablist">
+<div class="tabwrap"><button class="tarr l" hidden aria-label="Onglets précédents"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><nav class="tabs" role="tablist">
   <button role="tab" data-tab="des" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7l5 9H7z"/></svg>Dés</button>
   <button role="tab" data-tab="fate" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Fate</button>
   <button role="tab" data-tab="cartes" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="11" height="16" rx="2" transform="rotate(-10 8 13)"/><rect x="10" y="3" width="11" height="16" rx="2"/></svg>Cartes</button>
@@ -264,7 +296,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
   <button role="tab" data-tab="points" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Points</button>
   <button role="tab" data-tab="roue" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Roue</button>
   <button role="tab" data-tab="temps" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9"/></svg>Temps</button>
-</nav>
+</nav><button class="tarr r" hidden aria-label="Onglets suivants"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 
 <main>
   <section class="stage">
@@ -331,12 +363,10 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
 
       <div class="pane" data-pane="equipes">
         <h2>Équipes aléatoires</h2>
-        <p class="note">Ajoutez les prénoms des joueurs. Vous pouvez en coller plusieurs d’un coup, séparés par des virgules.</p>
-        <div class="addrow"><input type="text" id="pname" placeholder="Prénom du joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost" id="padd">Ajouter</button></div>
-        <div class="players" id="players"></div>
-        <p class="note">Touchez un nom pour le corriger.</p>
+        <p class="note">Vos habitués restent enregistrés : cochez ceux qui jouent aujourd’hui. Vous pouvez coller plusieurs prénoms d’un coup, séparés par des virgules.</p>
+        <div class="roster" id="eRoster"><div class="addrow"><input type="text" class="rin" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost radd">Ajouter</button></div><div class="rchips"></div><div class="rbar"><span class="rcount"></span><span class="rbtns"><button class="ghost sm" data-rall="1">Tous</button><button class="ghost sm" data-rall="0">Aucun</button><button class="ghost sm redit">Modifier la liste</button><button class="ghost sm rclear" hidden>Vider la liste</button></span></div></div>
         <div class="row"><span class="lab">Nombre d’équipes<small id="tsize"></small></span><div class="step" data-k="teams.n"><button data-d="-1" aria-label="Moins une équipe">−</button><output></output><button data-d="1" aria-label="Plus une équipe">+</button></div></div>
-        <div class="row"><button class="ghost" id="first2">Qui commence ?</button><button class="ghost" id="pclear">Effacer les joueurs</button></div>
+        <div class="row"><button class="ghost" id="first2">Qui commence ?</button></div>
         <div id="teamEdit"></div>
       </div>
 
@@ -345,7 +375,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
         <div class="row" style="border:0;padding-top:0"><span class="lab">Compter par</span><div class="seg" data-k="scores.by"></div></div>
         <div class="row"><span class="lab">Valeur des boutons</span><div class="seg" data-k="scores.step"></div></div>
         <p class="note" style="margin-top:10px">Touchez un score sur le tapis pour le taper directement, ou un nom pour le corriger. Le bouton rouge annule la dernière modification.</p>
-        <div class="addrow" id="sadd"><input type="text" id="sname" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost" id="saddb">Ajouter</button></div>
+        <div id="pRoster"><p class="note" id="pTeamNote" hidden>Les joueurs des équipes formées sont toujours comptés. Cochez-en d’autres pour les ajouter.</p><div class="roster" id="sRoster"><div class="addrow"><input type="text" class="rin" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost radd">Ajouter</button></div><div class="rchips"></div><div class="rbar"><span class="rcount"></span><span class="rbtns"><button class="ghost sm" data-rall="1">Tous</button><button class="ghost sm" data-rall="0">Aucun</button><button class="ghost sm redit">Modifier la liste</button><button class="ghost sm rclear" hidden>Vider la liste</button></span></div></div></div>
         <div class="row" style="margin-top:12px"><button class="ghost" id="sreset">Remettre les scores à zéro</button></div>
       </div>
       <div class="pane" data-pane="roue">
@@ -355,16 +385,17 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
           <p class="note">Touchez le tapis : le pointeur tourne puis s’arrête sur une direction au hasard.</p>
           <div class="row"><span class="lab">Pointeur</span><div class="seg" data-k="wheel.style"></div></div>
           <div class="row"><label class="chk"><input type="checkbox" id="wnames"> Placer les joueurs autour (liste de l’onglet Équipes)</label></div>
-          <p class="note" id="wnote" hidden>Ajoutez d’abord des prénoms dans l’onglet Équipes.</p>
+          <div id="dRoster" hidden><div class="roster" id="wRoster1"><div class="addrow"><input type="text" class="rin" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost radd">Ajouter</button></div><div class="rchips"></div><div class="rbar"><span class="rcount"></span><span class="rbtns"><button class="ghost sm" data-rall="1">Tous</button><button class="ghost sm" data-rall="0">Aucun</button><button class="ghost sm redit">Modifier la liste</button><button class="ghost sm rclear" hidden>Vider la liste</button></span></div></div></div>
         </div>
         <div id="wQui" hidden>
           <div class="row"><span class="lab">Sur la roue</span><div class="seg" data-k="wheel.src"></div></div>
+          <div id="qRoster"><div class="roster" id="wRoster2"><div class="addrow"><input type="text" class="rin" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost radd">Ajouter</button></div><div class="rchips"></div><div class="rbar"><span class="rcount"></span><span class="rbtns"><button class="ghost sm" data-rall="1">Tous</button><button class="ghost sm" data-rall="0">Aucun</button><button class="ghost sm redit">Modifier la liste</button><button class="ghost sm rclear" hidden>Vider la liste</button></span></div></div></div>
           <label class="qlab" for="wq">Qui va…</label>
           <input type="text" id="wq" class="qin" maxlength="60" placeholder="ex. : sortir les poubelles" autocomplete="off">
           <div class="chips qchips" id="qchips"></div>
           <div class="row"><label class="chk"><input type="checkbox" id="wfair"> Chacun son tour : ne pas retomber sur quelqu’un déjà désigné pour cette question</label></div>
           <p class="note" id="wfairInfo" hidden></p>
-          <p class="note">Les noms viennent de l’onglet Équipes (joueurs ou équipes formées).</p>
+          <p class="note">Les joueurs cochés sont les mêmes dans tous les onglets.</p>
         </div>
       </div>
 
@@ -402,6 +433,7 @@ b.addEventListener('click',async()=>{if(!ev)return;ev.prompt();await ev.userChoi
 addEventListener('appinstalled',()=>{b.hidden=true});
 }
 </script>
+<div id="shareBox" hidden><div class="sin" role="dialog" aria-labelledby="shT"><h3 id="shT">Partager l’appli</h3><p>Faites scanner ce code avec l’appareil photo d’un ami : l’appli s’ouvre et peut s’installer.</p><img src="qr-code.png" alt="QR code vers l’appli" width="268" height="268"><div class="url" id="shUrl"></div><div class="sbtns"><button class="ghost" id="shCopy">Copier le lien</button><button class="ghost" id="shNative" hidden>Envoyer…</button><button class="ghost" id="shClose">Fermer</button></div></div></div>
 <div id="zoom" hidden></div>
 </body>
 </html>
