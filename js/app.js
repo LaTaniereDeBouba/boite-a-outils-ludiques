@@ -51,11 +51,44 @@ function dieSVG(kind,label,c,t){
   return`<svg viewBox="0 0 100 100" aria-hidden="true">${b}${face}</svg>`}
 
 /* ---------- son ---------- */
-let actx=null,noise=null,lastHit=0;
-function audioOn(){if(!S.sound)return;try{if(!actx){actx=new(window.AudioContext||window.webkitAudioContext)();const len=actx.sampleRate*.05;noise=actx.createBuffer(1,len,actx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}actx.resume?.()}catch(e){actx=null}}
-function hit(v){if(!S.sound||!actx||v<120)return;const now=actx.currentTime;if(now-lastHit<.035)return;lastHit=now;
-  try{const s=actx.createBufferSource(),f=actx.createBiquadFilter(),gn=actx.createGain();s.buffer=noise;f.type='bandpass';f.frequency.value=1800+Math.random()*2200;f.Q.value=3;gn.gain.value=Math.min(.6,v/1600);s.connect(f).connect(gn).connect(actx.destination);s.start()}catch(e){}}
-function shuffleSound(){if(!S.sound||!actx)return;for(let i=0;i<6;i++)setTimeout(()=>hit(500+Math.random()*400),i*40)}
+// Petit moteur sonore : tout est synthétisé, passe par un bus avec compresseur et une réverbération de pièce légère.
+let actx=null,bus=null,verb=null,noise=null,lastHit=0,hitN=0;
+function audioOn(){if(!S.sound)return;try{if(!actx){actx=new(window.AudioContext||window.webkitAudioContext)();const R=actx.sampleRate;
+    noise=actx.createBuffer(1,R,R);const d=noise.getChannelData(0);let b=0;for(let i=0;i<R;i++){const w=Math.random()*2-1;b=.97*b+.03*w;d[i]=w*.55+b*3}
+    const comp=actx.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=12;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.2;
+    const master=actx.createGain();master.gain.value=.9;bus=actx.createGain();bus.connect(comp).connect(master).connect(actx.destination);
+    const ir=actx.createBuffer(2,R*.7|0,R);for(let c=0;c<2;c++){const x=ir.getChannelData(c);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/x.length,4)}
+    const cv=actx.createConvolver();cv.buffer=ir;verb=actx.createGain();verb.gain.value=.14;const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;verb.connect(cv).connect(lp).connect(comp)}
+    actx.resume?.()}catch(e){actx=null}}
+const sOK=()=>S.sound&&actx&&actx.state!=='closed';
+// sortie d'un son : vers le bus sec et (un peu) vers la réverbération
+function out(node,wet=1){node.connect(bus);if(wet>0){const g=actx.createGain();g.gain.value=wet;node.connect(g).connect(verb)}}
+function env(g,t,a,peak,dec){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dec)}
+function nz(t,dur,{type='bandpass',f=1000,q=1,peak=.3,a=.002,f2=null,wet=1,rate=1}={}){const s=actx.createBufferSource(),fl=actx.createBiquadFilter(),g=actx.createGain();
+  s.buffer=noise;s.playbackRate.value=rate;fl.type=type;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);fl.Q.value=q;
+  env(g,t,a,peak,dur);s.connect(fl).connect(g);out(g,wet);s.start(t,Math.random()*.8);s.stop(t+a+dur+.05)}
+function tone(t,f,dur,{peak=.2,type='sine',a=.003,f2=null,wet=1}={}){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  env(g,t,a,peak,dur);o.connect(g);out(g,wet);o.start(t);o.stop(t+a+dur+.05)}
+// Choc de dé : « toc » de résine (deux partiels inharmoniques très courts) + frottement du feutre + petit coup sourd si le choc est fort
+function hit(v){if(!sOK()||v<90)return;const t=actx.currentTime;if(t-lastHit<.022){if(++hitN>3)return}else hitN=0;lastHit=t;
+  try{const k=Math.min(1,v/1400),p=.75+Math.random()*.5;
+    tone(t,(1350+Math.random()*900)*p,.035,{peak:.11*k,wet:.6});tone(t,(2900+Math.random()*1400)*p,.018,{peak:.05*k,wet:.4});
+    nz(t,.05,{f:900+Math.random()*900,q:.9,peak:.22*k,wet:.5});
+    if(k>.35)tone(t,95+Math.random()*30,.09,{peak:.22*k,f2:60,wet:.2})}catch(e){}}
+// Carte posée : souffle doux qui descend, puis petit « tap » de la carte sur le tapis
+function sDeal(){if(!sOK())return;const t=actx.currentTime;try{nz(t,.16,{f:2600,f2:700,q:.7,peak:.22,a:.03,wet:.5});nz(t+.12,.04,{type:'lowpass',f:1400,peak:.17,wet:.3})}catch(e){}}
+// Mélange : un « riffle » de dizaines de petites cartes qui claquent, en accélérant, puis le paquet se resserre
+function shuffleSound(){if(!sOK())return;const t=actx.currentTime;try{let x=0;for(let i=0;i<34;i++){x+=.026*(1-i/60);nz(t+x,.018,{f:2200+Math.random()*1800,q:1.4,peak:.07+Math.random()*.04,a:.001,wet:.3})}
+  nz(t+x+.05,.12,{type:'lowpass',f:900,peak:.18,a:.01,wet:.4})}catch(e){}}
+// Clic de roue / de sélection : cliquet en bois, discret
+function sTick(p=.5){if(!sOK())return;const t=actx.currentTime;try{tone(t,700+p*500,.025,{peak:.07,type:'triangle',wet:.3});nz(t,.02,{f:2600,q:2,peak:.06,wet:.2})}catch(e){}}
+// Points : petite note ronde, montante ou descendante
+function sPop(up){if(!sOK())return;const t=actx.currentTime;try{const f=up?660:440;tone(t,f,.12,{peak:.12,f2:up?f*1.25:f*.8,wet:.5});tone(t,f*2,.06,{peak:.03,wet:.3})}catch(e){}}
+// Petit carillon pour un résultat (oracle, équipe qui commence, roue arrêtée)
+const BELL=[[1,1],[2.76,.35],[5.4,.12],[8.93,.05]];
+function bell(t,f,peak,dur=1.4){for(const[r,a]of BELL)tone(t,f*r,dur/Math.sqrt(r),{peak:peak*a,a:.002,wet:1.2})}
+function sChime(){if(!sOK())return;const t=actx.currentTime;try{bell(t,784,.09);bell(t+.11,1175,.07)}catch(e){}}
+function sDrop(){if(!sOK())return;const t=actx.currentTime;try{tone(t,180,.18,{peak:.18,f2:90,wet:.3});nz(t,.06,{type:'lowpass',f:700,peak:.12,wet:.2})}catch(e){}}
 
 /* ---------- tapis : physique ---------- */
 const tray=$('#tray');let bodies=[],raf=0,token=0;
@@ -153,7 +186,7 @@ function dealCards(ids,done,anim,rev=[],cross=false){
     const end=`translate(${x}px,${y}px) rotate(${rot}deg)`;
     if(!anim||reduce){el.style.transform=end;el.classList.add('up');return}
     el.style.transform=`translate(${14+26-cw/2}px,${14+37-ch/2}px) scale(${52/cw}) rotate(-4deg)`;
-    setTimeout(()=>{if(my!==token)return;el.style.transform=end;hit(350)},60+i*130);
+    setTimeout(()=>{if(my!==token)return;el.style.transform=end;sDeal()},60+i*130);
     setTimeout(()=>{if(my!==token)return;el.classList.add('up')},480+i*130)});
   if(done){if(!anim||reduce)done();else setTimeout(()=>{if(my===token)done()},950+n*130)}}
 function tarotZoom(i){const L=S.last.cartes;if(!L?.ids?.[i])return;const id=L.ids[i],rv=!!L.rev?.[i],pos=L.cross?CROSS[i]:null;
@@ -201,7 +234,7 @@ function paint(){
   const dur=S.timer.min*60+S.timer.sec;$$('#durChips button').forEach(b=>b.classList.toggle('on',+b.dataset.dur===dur));
   $('#laps').innerHTML=S.timer.mode==='chr'?S.timer.chr.laps.map((l,i,a)=>`<li><span>Tour ${i+1}</span><b>${fmt(l,1)}</b><small>+${fmt(l-(a[i-1]||0),1)}</small></li>`).reverse().join(''):'';
   $('#hint').textContent=HINT[S.tab];
-  const T=S.teams,np=T.names.length;$('#players').innerHTML=np?T.names.map((n,i)=>`<span class="pl"><span>${esc(n)}</span><button data-rm="${i}" aria-label="Retirer ${esc(n)}">×</button></span>`).join(''):'<span class="empty">Aucun joueur pour l’instant.</span>';
+  const T=S.teams,np=T.names.length;$('#players').innerHTML=np?T.names.map((n,i)=>`<span class="pl"><button class="pn" data-ren="${i}" aria-label="Renommer ${esc(n)}">${esc(n)}</button><button data-rm="${i}" aria-label="Retirer ${esc(n)}">×</button></span>`).join(''):'<span class="empty">Aucun joueur pour l’instant.</span>';
   const lo=Math.floor(np/T.n),hi=Math.ceil(np/T.n);$('#tsize').textContent=np<T.n?`${np} joueur${np>1?'s':''} : pas assez pour ${T.n} équipes`:`${np} joueurs : équipes de ${lo===hi?lo:lo+' ou '+hi}`;
   const h=S.hist;$('#hist').innerHTML=h.length?h.map(x=>`<li><time>${esc(x.t)}</time><span><span class="hk">${esc(x.k)}</span><span class="hd">${esc(x.d)}</span></span><span class="hr">${esc(x.r)}</span></li>`).join(''):'<li class="empty">Vos tirages apparaîtront ici.</li>'}
 function showResult(html){$('#result').innerHTML=html}
@@ -316,10 +349,10 @@ function oracleScene(pick,anim,done){
   if(!anim||reduce){end();done?.();return}
   els.forEach(el=>P(el,W/2,H/2,ms,0));
   const at=(t,f)=>setTimeout(()=>{if(my===token)f()},t);
-  at(60,()=>{els.forEach((el,k)=>{const[x,y,r]=fan(k);P(el,x,y,ms,r)});hit(400)});
+  at(60,()=>{els.forEach((el,k)=>{const[x,y,r]=fan(k);P(el,x,y,ms,r)});sDeal()});
   [550,900,1250].forEach(t=>at(t,()=>{const perm=[0,1,2,3,4,5];for(let i=5;i>0;i--){const j=rnd(i+1);[perm[i],perm[j]]=[perm[j],perm[i]]}els.forEach((el,k)=>{const[x,y,r]=fan(perm[k]);P(el,x,y-10,ms,r)});shuffleSound()}));
   at(1650,()=>{els.forEach((el,k)=>{const[x,y,r]=fan(k);P(el,x,y,ms,r)})});
-  at(2000,()=>{els.forEach((el,k)=>{const[x,y,sc,r]=final(k);P(el,x,y,sc,r);if(k===pi)el.style.zIndex=20;else el.classList.add('dim')});hit(500)});
+  at(2000,()=>{els.forEach((el,k)=>{const[x,y,sc,r]=final(k);P(el,x,y,sc,r);if(k===pi)el.style.zIndex=20;else el.classList.add('dim')});sDeal();setTimeout(sChime,450)});
   at(2550,()=>{els[pi].classList.add('up');els[pi].setAttribute('aria-label',ORA[pick][2])});
   at(3100,()=>done?.())}
 function askOracle(){
@@ -336,7 +369,7 @@ function renderTeams(anim){
   const delay={};seq.forEach(([ti,ni],k)=>delay[ti+'_'+ni]=k*dl);
   box.innerHTML=T.res.map((t,ti)=>`<div class="team" style="--tc:${TCOL[ti%TCOL.length]}"><h3>${esc(tname(ti))}<span class="badge">Commence !</span><span class="ts">${S.scores.t[ti]||0}</span></h3><ul>${t.map((n,ni)=>`<li${anim&&!reduce?` class="pop" style="animation-delay:${delay[ti+'_'+ni]}ms"`:''}>${esc(n)}</li>`).join('')}</ul></div>`).join('');
   box.addEventListener('click',e=>e.stopPropagation());
-  tray.append(box);if(anim&&!reduce)seq.forEach((_,k)=>setTimeout(()=>hit(300),k*dl));
+  tray.append(box);if(anim&&!reduce)seq.forEach((_,k)=>setTimeout(()=>sTick(.3+.4*(k%3)/2),k*dl));
   return seq.length*dl+350}
 function markWin(i){tray.querySelectorAll('.team').forEach((t,k)=>{t.classList.remove('hl');t.classList.toggle('win',k===i)})}
 function teamsHtml(){const T=S.teams;return`<div class="big" style="font-size:clamp(28px,7vw,42px)">${T.res.length} équipes</div><div class="det">${T.res.map((t,i)=>`<b>${esc(tname(i))}</b> : ${t.map(esc).join(', ')}`).join('<br>')}</div>`+(T.first!=null?`<span class="pill st">${esc(tname(T.first))} commence</span>`:'')}
@@ -363,7 +396,7 @@ function undoScore(){const u=S.scores.undo.pop();if(!u){toast('Rien à annuler')
 const scoreBtns=(st,key,v)=>`<div class="sc"><button class="m" data-st="${st}" data-key="${esc(key)}" data-sd="-1" aria-label="Retirer des points">−</button><button class="v" data-st="${st}" data-key="${esc(key)}" data-se="1" aria-label="Modifier le score">${v}</button><button class="p" data-st="${st}" data-key="${esc(key)}" data-sd="1" aria-label="Ajouter des points">+</button></div>`;
 function scoreClick(e){const b=e.target.closest('button');if(!b||!b.dataset.st)return false;e.stopPropagation();
   const st=b.dataset.st,key=st==='t'?+b.dataset.key:b.dataset.key;
-  if(b.dataset.sd){setScore(st,key,getScore(st,key)+ +b.dataset.sd*S.scores.step);hit(300);return true}
+  if(b.dataset.sd){setScore(st,key,getScore(st,key)+ +b.dataset.sd*S.scores.step);sPop(+b.dataset.sd>0);return true}
   if(b.dataset.se){const inp=document.createElement('input');inp.type='text';inp.inputMode='numeric';inp.value=getScore(st,key);inp.setAttribute('aria-label','Nouveau score');b.replaceWith(inp);inp.focus();inp.select();
     let done=false;const commit=()=>{if(done)return;done=true;const v=parseInt(inp.value.replace('−','-'),10);if(!isNaN(v)&&v!==getScore(st,key))setScore(st,key,v);else refreshScores()};
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;refreshScores()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation());return true}
@@ -372,8 +405,8 @@ function renderBoard(){tray.querySelectorAll('.board,.bempty').forEach(e=>e.remo
   if(!E.length){const d=document.createElement('div');d.className='bempty';d.textContent=S.scores.by==='teams'?'Formez d’abord des équipes dans l’onglet Équipes.':'Ajoutez des joueurs ci-dessous ou dans l’onglet Équipes.';tray.append(d);return}
   const sorted=[...new Set(E.map(x=>x.v))].sort((a,b)=>b-a),top=Math.max(...E.map(x=>x.v)),anyPts=E.some(x=>x.v!==0);
   const d=document.createElement('div');d.className='board';
-  d.innerHTML=E.map(x=>{const rk=sorted.indexOf(x.v)+1;return`<div class="brow${anyPts&&x.v===top?' lead':''}"><span class="rk">${rk===1?'1er':rk+'e'}</span><span class="nm">${x.col?`<i style="--tc:${x.col}"></i>`:''}${esc(x.name)}</span>${scoreBtns(x.st,x.key,x.v)}</div>`}).join('');
-  d.addEventListener('click',e=>{scoreClick(e);e.stopPropagation()});tray.append(d)}
+  d.innerHTML=E.map(x=>{const rk=sorted.indexOf(x.v)+1;return`<div class="brow${anyPts&&x.v===top?' lead':''}"><span class="rk">${rk===1?'1er':rk+'e'}</span><span class="nm">${x.col?`<i style="--tc:${x.col}"></i>`:''}${x.st==='p'?`<button class="pn" data-ren="${S.teams.names.indexOf(x.key)}" aria-label="Renommer ${esc(x.name)}">${esc(x.name)}</button>`:esc(x.name)}</span>${scoreBtns(x.st,x.key,x.v)}</div>`}).join('');
+  d.addEventListener('click',e=>{const r=e.target.closest('[data-ren]');if(r)renameUI(r);else scoreClick(e);e.stopPropagation()});tray.append(d)}
 let teKey='';
 function renderTeamEdit(){const box=$('#teamEdit'),T=S.teams;if(!T.res){box.innerHTML='';teKey='';return}
   const key=T.res.length+'|'+S.scores.by;if(key===teKey&&box.contains(document.activeElement))return;
@@ -388,12 +421,23 @@ function whoStarts(){
   const tr=tray.getBoundingClientRect();if(tr.top<0||tr.bottom>innerHeight-80)tray.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   const k=T.res.length,win=rnd(k),steps=reduce?0:k*3+win+1,my=++token,els=[...tray.querySelectorAll('.team')];
   T.first=null;markWin(-1);vib();rolling();
-  const end=()=>{T.first=win;markWin(win);const html=teamsHtml();showResult(html);S.last.equipes={html};addHist('Qui commence ?',T.res[win].join(', '),tname(win));paint();save()};
+  const end=()=>{T.first=win;markWin(win);sChime();const html=teamsHtml();showResult(html);S.last.equipes={html};addHist('Qui commence ?',T.res[win].join(', '),tname(win));paint();save()};
   if(!steps){end();return}
-  let i=0;const tick=()=>{if(my!==token)return;els.forEach((e,j)=>e.classList.toggle('hl',j===i%k));hit(260);
+  let i=0;const tick=()=>{if(my!==token)return;els.forEach((e,j)=>e.classList.toggle('hl',j===i%k));sTick(.5);
     if(i>=steps-1){setTimeout(()=>{if(my===token)end()},350);return}
     i++;setTimeout(tick,60+Math.pow(i/steps,2.2)*380)};
   tick()}
+// Renommer un joueur : le score, les équipes déjà formées et la roue suivent le nouveau nom
+function renamePlayer(i,nv){const T=S.teams,old=T.names[i];nv=nv.trim().slice(0,40);if(!nv||nv===old)return false;
+  if(T.names.some((n,j)=>j!==i&&n.toLowerCase()===nv.toLowerCase())){toast('Ce nom est déjà pris');return false}
+  T.names[i]=nv;const C=S.scores;if(old in C.p){C.p[nv]=C.p[old];delete C.p[old]}C.undo.forEach(u=>{if(u.st==='p'&&u.key===old)u.key=nv});
+  if(T.res){T.res=T.res.map(t=>t.map(n=>n===old?nv:n));if(S.last.equipes)S.last.equipes.html=teamsHtml()}
+  save();return true}
+function renameUI(btn){const i=+btn.dataset.ren;if(!(i>=0))return;const inp=document.createElement('input');inp.type='text';inp.className='pren';inp.value=S.teams.names[i];inp.maxLength=40;inp.setAttribute('aria-label','Nouveau nom');
+  inp.style.width=Math.max(80,btn.offsetWidth+24)+'px';btn.replaceWith(inp);inp.focus();inp.select();let done=false;
+  const after=()=>{paint();if(S.tab==='points')renderBoard();else if(S.tab==='equipes'&&S.teams.res){const tr=tray.querySelector('.teams');if(tr){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}if(S.last.equipes)showResult(S.last.equipes.html)}else if(S.tab==='roue')renderWheel()};
+  const commit=()=>{if(done)return;done=true;if(renamePlayer(i,inp.value))toast('Nom modifié');after()};
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;after()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation())}
 function addPlayers(){const inp=$('#pname'),parts=inp.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);if(!parts.length)return;
   S.teams.names.push(...parts.map(x=>x.slice(0,40)));inp.value='';paint();save();inp.focus()}
 /* ---------- roue / bouteille ---------- */
@@ -413,13 +457,13 @@ function spinWheel(){
   const W=S.wheel,names=W.names?S.teams.names:[],n=names.length,my=++wheelTok,ptr=tray.querySelector('#ptr');
   const a0=W.angle,extra=360*(4+Math.random()*3)+Math.random()*360,dur=reduce?0:4300+Math.random()*1500,t0=performance.now();
   tray.querySelectorAll('.wn').forEach(t=>t.classList.remove('on'));rolling();vib();let lastTick=Math.floor(a0/(n?360/n:30));
-  const end=a=>{W.angle=((a%360)+360)%360;ptr.setAttribute('transform',`rotate(${W.angle})`);
+  const end=a=>{if(dur)sChime();W.angle=((a%360)+360)%360;ptr.setAttribute('transform',`rotate(${W.angle})`);
     let big,det;if(n){const i=Math.round(W.angle/(360/n))%n;tray.querySelector(`.wn[data-i="${i}"]`)?.classList.add('on');big=esc(names[i]);det=`${W.style==='bottle'?'La bouteille':'La flèche'} désigne ce joueur.`;addHist(W.style==='bottle'?'Bouteille':'Flèche','',names[i])}
     else{const h=Math.round(W.angle/30)%12||12;big=`Vers ${h} h`;det=`${W.style==='bottle'?'Le goulot de la bouteille':'La pointe de la flèche'} indique la direction de ${h} h, comme sur un cadran d’horloge.`;addHist(W.style==='bottle'?'Bouteille':'Flèche','',`${h} h`)}
     const html=`<div class="big">${big}</div><div class="det">${det}</div>`;showResult(html);S.last.roue={html};paint();save()};
   if(!dur){end(a0+extra);return}
   const step=now=>{if(my!==wheelTok)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3.4),a=a0+extra*e;ptr.setAttribute('transform',`rotate(${a})`);
-    const tk=Math.floor(a/(n?360/n:30));if(tk!==lastTick){lastTick=tk;hit(220+500*(1-p))}
+    const tk=Math.floor(a/(n?360/n:30));if(tk!==lastTick){lastTick=tk;sTick(1-p)}
     if(p<1)requestAnimationFrame(step);else end(a)};requestAnimationFrame(step)}
 
 /* ---------- sablier / chronomètre ---------- */
@@ -440,7 +484,7 @@ function renderTimer(){tray.querySelector('.timer')?.remove();const d=document.c
 let wake=null;
 async function wakeLock(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 function alarm(){vib();try{navigator.vibrate?.([400,150,400,150,800])}catch(e){}
-  if(!actx)return;try{const t=actx.currentTime;for(let i=0;i<9;i++){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=i%3===2?1320:880;g.gain.setValueAtTime(0,t+i*.22);g.gain.linearRampToValueAtTime(.18,t+i*.22+.01);g.gain.linearRampToValueAtTime(0,t+i*.22+.16);o.connect(g).connect(actx.destination);o.start(t+i*.22);o.stop(t+i*.22+.2)}}catch(e){}}
+  if(!sOK())return;try{const t=actx.currentTime;[0,1.6,3.2].forEach(d=>{bell(t+d,659,.16,2);bell(t+d+.22,880,.14,2);bell(t+d+.44,1319,.12,2.4)})}catch(e){}}
 function tickTimer(){
   const T=S.timer,sb=T.sab;
   if(sb.run&&el(sb)>=durMs()){sb.acc=durMs();sb.run=false;sb.done=true;alarm();addHist('Sablier',`${fmt(durMs())}`,'Temps écoulé');save();paint();wakeLock(T.chr.run)}
@@ -457,7 +501,7 @@ function timerGo(){audioOn();const T=S.timer,o=T.mode==='sab'?T.sab:T.chr;
   if(o.run){o.acc=el(o);o.run=false}else{o.t0=now();o.run=true}
   wakeLock(T.sab.run||T.chr.run);vib();paint();save();tickTimer()}
 function timerAlt(){const T=S.timer;
-  if(T.mode==='sab'){Object.assign(T.sab,{run:true,t0:now(),acc:0,done:false});shuffleSound()}
+  if(T.mode==='sab'){Object.assign(T.sab,{run:true,t0:now(),acc:0,done:false});sDrop()}
   else if(T.chr.run)T.chr.laps.push(el(T.chr));
   else Object.assign(T.chr,{run:false,t0:0,acc:0,laps:[]});
   wakeLock(T.sab.run||T.chr.run);vib();paint();save();tickTimer()}
@@ -485,6 +529,7 @@ async function init(){
       if((k==='cards.type'&&v!==S.cards.type)||(k==='cards.tset'&&v!==S.cards.tset)){st(k,v);S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;paint();restore();save();return}
       st(k,v);paint();save();return}
     if(t.dataset.add){const tot=DICE.reduce((a,d)=>a+S.dice.c[d.k]*(d.k==='d100'?2:1),0);if(tot+(t.dataset.add==='d100'?2:1)>30){toast('30 dés au maximum sur le tapis');return}S.dice.c[t.dataset.add]++;paint();save();return}
+    if(t.dataset.ren!==undefined&&t.closest('#players')){renameUI(t);return}
     if(t.dataset.rm!==undefined){S.teams.names.splice(+t.dataset.rm,1);paint();save();return}
     if(t.dataset.sub){S.dice.c[t.dataset.sub]=Math.max(0,S.dice.c[t.dataset.sub]-1);paint();save();return}
     switch(t.id){
