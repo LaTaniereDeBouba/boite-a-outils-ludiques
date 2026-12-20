@@ -25,6 +25,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const loadLS=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}};
 function merge(d){const o=JSON.parse(JSON.stringify(DEF));for(const k in d){if(o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])&&d[k]&&typeof d[k]==='object')Object.assign(o[k],d[k]);else if(k in o)o[k]=d[k]}
   o.roster=[...new Set([...(Array.isArray(o.roster)?o.roster:[]),...(o.teams.names||[])])];
+  if(o.last?.roue&&/Vers \d|cadran/.test(o.last.roue.html||''))delete o.last.roue;
+  if(Array.isArray(o.hist))o.hist=o.hist.filter(h=>!(/^(Bouteille|Flèche)$/.test(h.k)&&/^\d+ h$/.test(h.r)));
   o.dice.c=Object.assign({},DEF.dice.c,o.dice.c);o.timer.sab=Object.assign({},DEF.timer.sab,o.timer.sab);o.timer.chr=Object.assign({},DEF.timer.chr,o.timer.chr);return o}
 const g=k=>k.split('.').reduce((o,p)=>o[p],S);
 const st=(k,v)=>{const[a,b]=k.split('.');S[a][b]=v};
@@ -248,7 +250,7 @@ function restore(){
   else if(S.tab==='oracle'){if(L?.pick)oracleScene(L.pick,false)}
   else if(S.tab==='equipes'){if(S.teams.res){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}}
   else if(S.tab==='points'){renderBoard();showResult('');return}
-  else if(S.tab==='roue')renderWheel();
+  else if(S.tab==='roue'){renderWheel();if(L&&L.mode!==S.wheel.mode){showResult('');return}}
   else if(S.tab==='temps')renderTimer();
   else if(D3&&L?.poses)D3.show(L.list,L.poses,L.size);
   else if(!D3&&L?.specs)placeStatic(L.specs);
@@ -489,7 +491,7 @@ function spinWheel(){if(S.wheel.mode==='qui'){spinQui();return}
   const end=a=>{if(dur)sChime();W.angle=((a%360)+360)%360;ptr.setAttribute('transform',`rotate(${W.angle})`);
     let big,det;if(n){const i=Math.round(W.angle/(360/n))%n;tray.querySelector(`.wn[data-i="${i}"]`)?.classList.add('on');big=esc(names[i]);det=`${W.style==='bottle'?'La bouteille':'La flèche'} désigne ce joueur.`;addHist(W.style==='bottle'?'Bouteille':'Flèche','',names[i])}
     else{showResult('');delete S.last.roue;paint();save();return}
-    const html=`<div class="big">${big}</div><div class="det">${det}</div>`;showResult(html);S.last.roue={html};paint();save()};
+    const html=`<div class="big">${big}</div><div class="det">${det}</div>`;showResult(html);S.last.roue={html,mode:'dir'};paint();save()};
   if(!dur){end(a0+extra);return}
   const step=now=>{if(my!==wheelTok)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3.4),a=a0+extra*e;ptr.setAttribute('transform',`rotate(${a})`);
     const tk=Math.floor(a/(n?360/n:30));if(tk!==lastTick){lastTick=tk;sTick(1-p)}
@@ -532,7 +534,7 @@ function spinQui(){
     const nm=names[win];tray.querySelector(`.qs[data-i="${win}"]`)?.classList.add('win');if(dur)sChime();
     if(W.fair){const d=W.done[q]=(W.done[q]||[]).filter(x=>names.includes(x));if(!d.includes(nm))d.push(nm);if(names.every(x=>d.includes(x)))W.done[q]=[nm]}
     const html=`<div class="det" style="margin:0 0 2px">Qui va ${esc(q)} ?</div><div class="big">${esc(nm)}</div><div class="det">La roue a parlé !</div>`;
-    showResult(html);S.last.roue={html};addHist('Qui va… ?',q,nm);paint();save()};
+    showResult(html);S.last.roue={html,mode:'qui'};addHist('Qui va… ?',q,nm);paint();save()};
   if(!dur){end();return}
   const step=t=>{if(my!==wheelTok)return;const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3.6),a=a0+extra*e;rot.setAttribute('transform',`rotate(${a})`);
     const k=Math.floor(a/s);if(k!==last){last=k;sTick(1-p);flap.style.transform='rotate(-14deg)';setTimeout(()=>flap.style.transform='',60)}
