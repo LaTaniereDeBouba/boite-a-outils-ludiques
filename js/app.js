@@ -16,7 +16,7 @@ const DEF={tab:'des',sound:true,
   cards:{type:52,n:1,rep:false,deck:null,tset:'all',trev:true,spread:'free'},
   oracle:{q:'',lik:0},teams:{names:[],n:2,res:null,first:null,tn:[]},
   scores:{by:'players',step:1,p:{},t:[],undo:[]},
-  wheel:{style:'bottle',names:false,angle:0},
+  wheel:{style:'bottle',names:false,angle:0,mode:'dir',src:'players',q:'payer la tournée',fair:false,done:{},qa:0},
   timer:{mode:'sab',min:1,sec:0,sab:{run:false,t0:0,acc:0,done:false},chr:{run:false,t0:0,acc:0,laps:[]}},hist:[],last:{}};
 let S;
 const KEY='des-cartes-v1';
@@ -198,7 +198,7 @@ const LAD={8:'Légendaire',7:'Épique',6:'Fantastique',5:'Superbe',4:'Excellent'
 const lad=v=>v>8?'Au-delà du légendaire':v<-4?'Abominable':LAD[v];
 const STEP={'dice.mod':[-50,50,v=>sg(v)],'dice.thr':[2,100,v=>'≥ '+v],'fate.n':[1,8,v=>String(v)],'fate.skill':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'fate.bonus':[-12,12,v=>sg(v)],'fate.diff':[-4,8,v=>`${sg(v)}<small>${lad(v)}</small>`],'cards.n':[1,10,v=>String(v)],'teams.n':[2,12,v=>String(v)],'timer.min':[0,99,v=>v+'<small>min</small>'],'timer.sec':[0,55,v=>String(v).padStart(2,'0')+'<small>s</small>']};
 const CHIPS={'dice.mod':[-4,-3,-2,-1,0,1,2,3,4],'fate.bonus':[-2,-1,0,1,2,4]};
-const SEGS={'scores.by':[['players','Joueurs'],['teams','Équipes']],'scores.step':[[1,'±1'],[5,'±5'],[10,'±10']],'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé'],['succ','Réussites']],'cards.type':[[32,'32'],[52,'52'],[54,'54 + jokers'],['tarot','Tarot']],'cards.tset':[['all','78 cartes'],['maj','22 arcanes majeurs']],'cards.spread':[['free','Libre'],['cross','Croix (5)']]};
+const SEGS={'scores.by':[['players','Joueurs'],['teams','Équipes']],'scores.step':[[1,'±1'],[5,'±5'],[10,'±10']],'wheel.style':[['bottle','Bouteille'],['arrow','Flèche']],'wheel.mode':[['dir','Bouteille / flèche'],['qui','Qui va… ?']],'wheel.src':[['players','Joueurs'],['teams','Équipes']],'timer.mode':[['sab','Sablier'],['chr','Chronomètre']],'dice.mode':[['sum','Somme'],['best','Meilleur dé'],['worst','Pire dé'],['succ','Réussites']],'cards.type':[[32,'32'],[52,'52'],[54,'54 + jokers'],['tarot','Tarot']],'cards.tset':[['all','78 cartes'],['maj','22 arcanes majeurs']],'cards.spread':[['free','Libre'],['cross','Croix (5)']]};
 const LIKP={'-2':'1 chance sur 6','-1':'2 chances sur 6','0':'3 chances sur 6','1':'4 chances sur 6','2':'5 chances sur 6'};
 const TABS={des:'Dés',fate:'Fate',cartes:'Cartes',oracle:'Oracle',equipes:'Équipes',roue:'Roue',temps:'Temps'};
 const HINT={des:'Touchez le tapis ou le bouton rouge pour lancer',fate:'Touchez le tapis ou le bouton rouge pour lancer',cartes:'Touchez le tapis pour tirer',oracle:'Touchez le tapis pour consulter l’oracle',equipes:'Ajoutez les joueurs, puis formez les équipes',roue:'',temps:'',points:''};
@@ -228,7 +228,8 @@ function paint(){
   renderTeamEdit();$('#sadd').hidden=S.scores.by!=='players';
   const alt=altLabel();$('#alt').hidden=!alt;if(alt)$('#alt').textContent=alt;
   if(S.tab==='temps')$('#go').textContent=goTimerLabel();
-  if(S.tab==='roue')$('#go').textContent=S.wheel.style==='bottle'?'Faire tourner la bouteille':'Faire tourner la flèche';
+  if(S.tab==='roue')$('#go').textContent=S.wheel.mode==='qui'?'Lancer la roue':S.wheel.style==='bottle'?'Faire tourner la bouteille':'Faire tourner la flèche';
+  paintQui();
   $('#wnames').checked=S.wheel.names;$('#wnote').hidden=!(S.wheel.names&&!S.teams.names.length);
   $('#sabOpts').hidden=S.timer.mode!=='sab';$('#tlap').hidden=S.timer.mode!=='chr';
   const dur=S.timer.min*60+S.timer.sec;$$('#durChips button').forEach(b=>b.classList.toggle('on',+b.dataset.dur===dur));
@@ -444,7 +445,7 @@ function addPlayers(){const inp=$('#pname'),parts=inp.value.split(/[,;\n]+/).map
 let wheelTok=0;
 const BOTTLE='<g class="ptr"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#0b4a25"/><stop offset=".35" stop-color="#3fb36a"/><stop offset=".55" stop-color="#1f7a42"/><stop offset="1" stop-color="#083a1d"/></linearGradient></defs><path d="M-7 -58 L-7 -30 C-7 -18 -20 -14 -20 2 L-20 62 C-20 68 -16 72 -10 72 L10 72 C16 72 20 68 20 62 L20 2 C20 -14 7 -18 7 -30 L7 -58Z" fill="url(#gl)" stroke="#062a14" stroke-width="1.5"/><rect x="-8.5" y="-70" width="17" height="13" rx="3" fill="#e5bf6c" stroke="#7a5b17"/><rect x="-20" y="18" width="40" height="30" fill="#f4eddc"/><text x="0" y="37" text-anchor="middle" font-size="10" font-weight="800" fill="#c8102e" font-family="Cinzel,serif">XO</text><path d="M-13 -2 L-13 60" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/></g>';
 const ARROW='<g class="ptr"><path d="M0 -84 L18 -50 L7 -50 L7 54 L18 74 L0 64 L-18 74 L-7 54 L-7 -50 L-18 -50Z" fill="#e3432f" stroke="#7a1a10" stroke-width="2" stroke-linejoin="round"/><circle r="9" fill="#f4eddc" stroke="#7a1a10" stroke-width="2"/></g>';
-function renderWheel(){
+function renderWheel(){if(S.wheel.mode==='qui'){renderQui();return}
   tray.querySelector('.wheel')?.remove();const W=S.wheel,names=W.names?S.teams.names:[],n=names.length;
   const ticks=Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,r1=i%3?90:86;return`<line x1="${Math.sin(a)*r1}" y1="${-Math.cos(a)*r1}" x2="${Math.sin(a)*95}" y2="${-Math.cos(a)*95}" stroke="rgba(244,237,220,.5)" stroke-width="${i%3?1.5:3}"/>`}).join('');
   const fs=n>10?7:n>6?8.5:10;
@@ -452,7 +453,7 @@ function renderWheel(){
   const d=document.createElement('div');d.className='wheel';
   d.innerHTML=`<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="96" fill="rgba(0,0,0,.18)" stroke="rgba(244,237,220,.25)"/>${ticks}${lab}<g id="ptr" transform="rotate(${W.angle})"><g transform="scale(${n?.82:1})">${W.style==='bottle'?BOTTLE:ARROW}</g></g></svg>`;
   tray.append(d)}
-function spinWheel(){
+function spinWheel(){if(S.wheel.mode==='qui'){spinQui();return}
   audioOn();if(!tray.querySelector('.wheel'))renderWheel();
   const W=S.wheel,names=W.names?S.teams.names:[],n=names.length,my=++wheelTok,ptr=tray.querySelector('#ptr');
   const a0=W.angle,extra=360*(4+Math.random()*3)+Math.random()*360,dur=reduce?0:4300+Math.random()*1500,t0=performance.now();
@@ -465,6 +466,49 @@ function spinWheel(){
   const step=now=>{if(my!==wheelTok)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3.4),a=a0+extra*e;ptr.setAttribute('transform',`rotate(${a})`);
     const tk=Math.floor(a/(n?360/n:30));if(tk!==lastTick){lastTick=tk;sTick(1-p)}
     if(p<1)requestAnimationFrame(step);else end(a)};requestAnimationFrame(step)}
+
+/* ---------- roue « Qui va… ? » ---------- */
+const QUIQ=['payer la tournée','chercher à manger','mettre la table','faire la vaisselle','débarrasser','choisir le jeu','commencer'];
+const WPAL=['#ff6b57','#f2b632','#4fd18b','#4ea3ff','#b48cff','#ff7fbf','#47d1e0','#ff9f40','#c6e06a','#9aa7ff'];
+const quiQ=()=>(S.wheel.q||'').trim().replace(/^qui\s+va\s+/i,'').replace(/\s*\?+$/,'')||'payer la tournée';
+function quiNames(){return S.wheel.src==='teams'?(S.teams.res||[]).map((_,i)=>tname(i)):S.teams.names.slice()}
+function quiCols(n){if(S.wheel.src==='teams')return Array.from({length:n},(_,i)=>TCOL[i%TCOL.length]);
+  const c=Array.from({length:n},(_,i)=>WPAL[i%WPAL.length]);if(n>1&&c[n-1]===c[0])c[n-1]=WPAL[(n-1+3)%WPAL.length];return c}
+function quiLeft(names){const d=S.wheel.done[quiQ()]||[];const left=names.filter(x=>!d.includes(x));return left.length?left:names}
+function paintQui(){const W=S.wheel,q=W.mode==='qui';$('#wDir').hidden=q;$('#wQui').hidden=!q;$('#rTitle').textContent=q?'Qui va… ?':'Roue / bouteille';
+  if(!q)return;const inp=$('#wq');if(document.activeElement!==inp)inp.value=W.q;$('#wfair').checked=W.fair;
+  $$('#qchips button').forEach(b=>b.classList.toggle('on',b.dataset.q===quiQ()));
+  const names=quiNames(),d=W.done[quiQ()]||[],used=names.filter(x=>d.includes(x));
+  $('#wfairInfo').hidden=!W.fair||!used.length;$('#wfairInfo').innerHTML=used.length?`Déjà désigné${used.length>1?'s':''} pour « ${esc(quiQ())} » : ${used.map(esc).join(', ')} <button class="ghost" id="wfairReset">Repartir de zéro</button>`:''}
+function renderQui(){
+  tray.querySelectorAll('.wheel,.bempty').forEach(e=>e.parentNode.removeChild(e));$('#hint').hidden=true;
+  const names=quiNames(),n=names.length;
+  if(n<2){const d=document.createElement('div');d.className='bempty';d.textContent=S.wheel.src==='teams'?'Formez d’abord des équipes dans l’onglet Équipes.':'Ajoutez au moins 2 joueurs dans l’onglet Équipes.';tray.append(d);return}
+  const cols=quiCols(n),s=360/n,R=88,left=S.wheel.fair?quiLeft(names):names;
+  const pt=(a,r)=>[(Math.sin(a*Math.PI/180)*r).toFixed(2),(-Math.cos(a*Math.PI/180)*r).toFixed(2)];
+  const fs=n>14?7:n>10?8.5:n>6?10:12,maxc=n>10?10:13;
+  const sl=names.map((nm,i)=>{const a0=i*s,a1=(i+1)*s,[x0,y0]=pt(a0,R),[x1,y1]=pt(a1,R),out=!left.includes(nm);
+    const path=`M0 0L${x0} ${y0}A${R} ${R} 0 ${s>180?1:0} 1 ${x1} ${y1}Z`,m=a0+s/2,lab=nm.length>maxc?nm.slice(0,maxc-1)+'…':nm;
+    return`<g class="qs${out?' out':''}" data-i="${i}"><path d="${path}" fill="${cols[i]}" stroke="#0c241c" stroke-width="1.2"/><text transform="${m>180?`rotate(${m+90}) translate(${8-R} 0)`:`rotate(${m-90}) translate(${R-8} 0)`}" text-anchor="${m>180?'start':'end'}" dominant-baseline="central" font-size="${fs}">${esc(lab)}</text></g>`}).join('');
+  const pegs=names.map((_,i)=>{const[x,y]=pt(i*s,R+3);return`<circle cx="${x}" cy="${y}" r="2.2" fill="#f4eddc" stroke="#7a5b17" stroke-width=".8"/>`}).join('');
+  const d=document.createElement('div');d.className='wheel qui';
+  d.innerHTML=`<svg viewBox="-100 -112 200 212" aria-hidden="true"><circle r="${R+7}" fill="#3a2a12" stroke="#e5bf6c" stroke-width="2"/><g id="qrot" transform="rotate(${S.wheel.qa})">${sl}${pegs}</g><circle r="13" fill="#f4eddc" stroke="#7a5b17" stroke-width="2"/><circle r="5" fill="#e5bf6c"/><g id="qflap"><path d="M-9 -108 L9 -108 L0 -84 Z" fill="#e3432f" stroke="#7a1a10" stroke-width="1.8" stroke-linejoin="round"/></g></svg>`;
+  tray.append(d)}
+function spinQui(){
+  audioOn();const names=quiNames(),n=names.length;if(n<2){renderQui();toast(S.wheel.src==='teams'?'Formez d’abord des équipes':'Ajoutez au moins 2 joueurs');return}
+  renderQui();const W=S.wheel,q=quiQ(),pool=W.fair?quiLeft(names):names,win=names.indexOf(pool[rnd(pool.length)]),s=360/n;
+  const target=(win+.5+(Math.random()-.5)*.7)*s,a0=W.qa,base=((360-target-a0)%360+360)%360,extra=360*(4+rnd(3))+base,dur=reduce?0:4800+Math.random()*1200,t0=performance.now();
+  const rot=tray.querySelector('#qrot'),flap=tray.querySelector('#qflap'),my=++wheelTok;rolling();vib();showResult('<div class="big">…</div>');
+  let last=Math.floor(a0/s);
+  const end=()=>{W.qa=((a0+extra)%360+360)%360;rot.setAttribute('transform',`rotate(${W.qa})`);
+    const nm=names[win];tray.querySelector(`.qs[data-i="${win}"]`)?.classList.add('win');if(dur)sChime();
+    if(W.fair){const d=W.done[q]=(W.done[q]||[]).filter(x=>names.includes(x));if(!d.includes(nm))d.push(nm);if(names.every(x=>d.includes(x)))W.done[q]=[nm]}
+    const html=`<div class="det" style="margin:0 0 2px">Qui va ${esc(q)} ?</div><div class="big">${esc(nm)}</div><div class="det">La roue a parlé !</div>`;
+    showResult(html);S.last.roue={html};addHist('Qui va… ?',q,nm);paint();save()};
+  if(!dur){end();return}
+  const step=t=>{if(my!==wheelTok)return;const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3.6),a=a0+extra*e;rot.setAttribute('transform',`rotate(${a})`);
+    const k=Math.floor(a/s);if(k!==last){last=k;sTick(1-p);flap.style.transform='rotate(-14deg)';setTimeout(()=>flap.style.transform='',60)}
+    if(p<1)requestAnimationFrame(step);else end()};requestAnimationFrame(step)}
 
 /* ---------- sablier / chronomètre ---------- */
 const now=()=>Date.now(),el=o=>o.acc+(o.run?now()-o.t0:0);
@@ -525,7 +569,7 @@ async function init(){
     if(t.dataset.dur){const v=+t.dataset.dur;S.timer.min=Math.floor(v/60);S.timer.sec=v%60;paint();save();tickTimer();return}
     const ch=t.closest('.chips[data-k],.seg[data-k]');if(ch&&t.dataset.v!==undefined){const k=ch.dataset.k,v=isNaN(+t.dataset.v)?t.dataset.v:+t.dataset.v;
       if(k==='scores.by'){st(k,v);paint();restore();save();return}
-      if(k==='timer.mode'||k==='wheel.style'){st(k,v);paint();restore();save();return}
+      if(k==='timer.mode'||k==='wheel.style'||k==='wheel.mode'||k==='wheel.src'){st(k,v);paint();restore();save();return}
       if((k==='cards.type'&&v!==S.cards.type)||(k==='cards.tset'&&v!==S.cards.tset)){st(k,v);S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;paint();restore();save();return}
       st(k,v);paint();save();return}
     if(t.dataset.add){const tot=DICE.reduce((a,d)=>a+S.dice.c[d.k]*(d.k==='d100'?2:1),0);if(tot+(t.dataset.add==='d100'?2:1)>30){toast('30 dés au maximum sur le tapis');return}S.dice.c[t.dataset.add]++;paint();save();return}
@@ -549,6 +593,12 @@ async function init(){
       case'sreset':if(t.dataset.ok){S.scores.p={};S.scores.t=[];S.scores.undo=[];delete t.dataset.ok;t.textContent='Remettre les scores à zéro';refreshScores();toast('Scores remis à zéro')}else{t.dataset.ok=1;t.textContent='Confirmer la remise à zéro ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Remettre les scores à zéro'},3500)}break;
       case'snd':S.sound=!S.sound;if(S.sound)audioOn();paint();save();break}});
   tray.addEventListener('click',e=>{if(S.tab==='cartes'){const c=e.target.closest('.tcard.up');if(c){tarotZoom(+c.dataset.i);return}}if((S.tab==='des'||S.tab==='fate')&&D3&&S.last[S.tab]?.items){const i=D3.pick(e.clientX,e.clientY);if(i>=0){rerollOne(i);return}if(D3.isBusy())return}go()});
+  $('#qchips').innerHTML=QUIQ.map(q=>`<button data-q="${q}">${q}</button>`).join('');
+  $('#qchips').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;e.stopPropagation();S.wheel.q=b.dataset.q;$('#wq').value=b.dataset.q;paint();if(S.tab==='roue')renderWheel();save()});
+  $('#wq').addEventListener('input',e=>{S.wheel.q=e.target.value.slice(0,60);paintQui();save()});
+  $('#wq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+  $('#wfair').addEventListener('change',e=>{S.wheel.fair=e.target.checked;paint();if(S.tab==='roue')renderWheel();save()});
+  $('#wfairInfo').addEventListener('click',e=>{if(e.target.id==='wfairReset'){delete S.wheel.done[quiQ()];paint();if(S.tab==='roue')renderWheel();save();toast('Tout le monde peut de nouveau être désigné')}});
   $('#wnames').addEventListener('change',e=>{S.wheel.names=e.target.checked;paint();if(S.tab==='roue')renderWheel();save()});
   document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
   const fsOK=document.fullscreenEnabled||document.webkitFullscreenEnabled,installed=matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches||navigator.standalone;
