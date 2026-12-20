@@ -363,10 +363,10 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px}
 
       <div class="pane" data-pane="equipes">
         <h2>Équipes aléatoires</h2>
-        <p class="note">Vos habitués restent enregistrés : cochez ceux qui jouent aujourd’hui. Vous pouvez coller plusieurs prénoms d’un coup, séparés par des virgules.</p>
+        <p class="note">Vos habitués restent enregistrés : cochez ceux qui jouent aujourd’hui. Pour corriger ou effacer des noms, touchez « Modifier / effacer ». Vous pouvez coller plusieurs prénoms d’un coup, séparés par des virgules.</p>
         <div class="roster" id="eRoster"><div class="addrow"><input type="text" class="rin" placeholder="Ajouter un joueur" autocomplete="off" aria-label="Prénom du joueur"><button class="ghost radd">Ajouter</button></div><div class="rchips"></div><div class="rbar"><span class="rcount"></span><span class="rbtns"><button class="ghost sm" data-rall="1">Tous</button><button class="ghost sm" data-rall="0">Aucun</button><button class="ghost sm redit">Modifier la liste</button><button class="ghost sm rclear" hidden>Vider la liste</button></span></div></div>
         <div class="row"><span class="lab">Nombre d’équipes<small id="tsize"></small></span><div class="step" data-k="teams.n"><button data-d="-1" aria-label="Moins une équipe">−</button><output></output><button data-d="1" aria-label="Plus une équipe">+</button></div></div>
-        <div class="row"><button class="ghost" id="first2">Qui commence ?</button></div>
+        <div class="row"><button class="ghost" id="first2">Qui commence ?</button><button class="ghost" id="tclear">Effacer les équipes</button></div>
         <div id="teamEdit"></div>
       </div>
 

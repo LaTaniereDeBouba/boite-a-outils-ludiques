@@ -229,7 +229,7 @@ function paint(){
   $('#snd').setAttribute('aria-pressed',S.sound);
   const f=formula();
   $('#go').textContent={des:f?'Lancer '+f:'Choisissez des dés',fate:`Lancer ${S.fate.n}dF`,cartes:isT()&&S.cards.spread==='cross'?'Tirer la croix':`Tirer ${S.cards.n} carte${S.cards.n>1?'s':''}`,oracle:'Consulter l’oracle',equipes:S.teams.res?'Remélanger':'Former les équipes',roue:'',temps:'',points:S.scores.undo.length?'Annuler':'Rien à annuler'}[S.tab];
-  renderTeamEdit();$('#pRoster').hidden=S.scores.by!=='players';$('#pTeamNote').hidden=!(S.scores.by==='players'&&S.teams.res);
+  $('#tclear').hidden=!S.teams.res;$('#first2').hidden=!S.teams.res;renderTeamEdit();$('#pRoster').hidden=S.scores.by!=='players';$('#pTeamNote').hidden=!(S.scores.by==='players'&&S.teams.res);
   const alt=altLabel();$('#alt').hidden=!alt;if(alt)$('#alt').textContent=alt;
   if(S.tab==='temps')$('#go').textContent=goTimerLabel();
   if(S.tab==='roue')$('#go').textContent=S.wheel.mode==='qui'?'Lancer la roue':S.wheel.style==='bottle'?'Faire tourner la bouteille':'Faire tourner la flèche';
@@ -454,7 +454,7 @@ function renderRosters(){const R=S.roster,on=new Set(S.teams.names),k=S.teams.na
       :`<button class="rc${on.has(n)?' on':''}" data-rt="${esc(n)}" aria-pressed="${on.has(n)}">${CHECK}<span>${esc(n)}</span></button>`).join(''):'<span class="empty">Aucun joueur pour l’instant : ajoutez-en ci-dessus.</span>';
     box.querySelector('.rcount').textContent=R.length?(rEdit?'Touchez un nom pour le corriger, × pour le retirer':`${k} joueur${k>1?'s':''} sur ${R.length}`):'';
     box.querySelectorAll('[data-rall]').forEach(b=>b.hidden=rEdit||!R.length);
-    const ed=box.querySelector('.redit');ed.hidden=!R.length&&!rEdit;ed.textContent=rEdit?'Terminé':'Modifier la liste';ed.classList.toggle('on',rEdit);
+    const ed=box.querySelector('.redit');ed.hidden=!R.length&&!rEdit;ed.textContent=rEdit?'Terminé':'Modifier / effacer';ed.classList.toggle('on',rEdit);
     const cl=box.querySelector('.rclear');cl.hidden=!rEdit||!R.length})}
 function setPresent(list){S.teams.names=S.roster.filter(n=>list.includes(n))}
 function rosterChanged(){paint();save();trayRefresh()}
@@ -611,6 +611,7 @@ async function init(){
       case'shuffle':S.cards.deck=fullDeck(S.cards.type);delete S.last.cartes;audioOn();shuffleSound();paint();restore();save();toast('Paquet mélangé');break;
       case'alt':if(S.tab==='temps')timerAlt();else whoStarts();break;
       case'first2':whoStarts();break;
+      case'tclear':if(t.dataset.ok){const T=S.teams;T.res=null;T.first=null;T.tn=[];S.scores.t=[];S.scores.undo=S.scores.undo.filter(u=>u.st!=='t');delete S.last.equipes;delete t.dataset.ok;t.textContent='Effacer les équipes';paint();restore();save();toast('Équipes effacées')}else{t.dataset.ok=1;t.textContent='Confirmer : effacer ?';setTimeout(()=>{delete t.dataset.ok;t.textContent='Effacer les équipes'},3500)}break;
       case'treset':timerReset();break;
       case'tlap':if(S.timer.chr.run){S.timer.chr.laps.push(el(S.timer.chr));paint();save()}break;
       case'fs':toggleFS();break;

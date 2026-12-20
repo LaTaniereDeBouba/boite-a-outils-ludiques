@@ -1,5 +1,5 @@
 // Change ce numéro à chaque mise à jour de l'appli pour que les téléphones la rechargent.
-const CACHE = 'des-cartes-v9';
+const CACHE = 'des-cartes-v10';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './fonts/fonts.css',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './js/app.js', './js/dice3d.js', './js/tarot.js', './qr-code.png', './lib/vendor.js',
