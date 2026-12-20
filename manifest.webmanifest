@@ -1,6 +1,6 @@
 {
-  "name": "Dés & cartes",
-  "short_name": "Dés & cartes",
+  "name": "Boîte à outils ludiques",
+  "short_name": "Boîte ludique",
   "description": "Dés de jeu de rôle en 3D, dés Fate, cartes à jouer, oracle, équipes aléatoires, roue et sablier.",
   "lang": "fr",
   "start_url": "./",

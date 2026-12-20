@@ -1,4 +1,4 @@
-# Dés & cartes
+# Boîte à outils ludiques
 
 Appli de table pour le jeu de rôle et les soirées jeux, à installer sur téléphone ou tablette :
 
