@@ -434,7 +434,7 @@ function renamePlayer(i,nv){const T=S.teams,old=T.names[i];nv=nv.trim().slice(0,
   if(T.res){T.res=T.res.map(t=>t.map(n=>n===old?nv:n));if(S.last.equipes)S.last.equipes.html=teamsHtml()}
   save();return true}
 function renameUI(btn){const i=+btn.dataset.ren;if(!(i>=0))return;const inp=document.createElement('input');inp.type='text';inp.className='pren';inp.value=S.teams.names[i];inp.maxLength=40;inp.setAttribute('aria-label','Nouveau nom');
-  inp.style.width=Math.max(80,btn.offsetWidth+24)+'px';btn.replaceWith(inp);inp.focus();inp.select();let done=false;
+  inp.style.width=`min(70vw,${Math.max(6,S.teams.names[i].length+2)}ch)`;inp.style.minWidth='90px';inp.addEventListener('input',()=>inp.style.width=`min(70vw,${Math.max(6,inp.value.length+2)}ch)`);btn.replaceWith(inp);inp.focus();inp.select();let done=false;
   const after=()=>{paint();if(S.tab==='points')renderBoard();else if(S.tab==='equipes'&&S.teams.res){const tr=tray.querySelector('.teams');if(tr){renderTeams(false);if(S.teams.first!=null)markWin(S.teams.first)}if(S.last.equipes)showResult(S.last.equipes.html)}else if(S.tab==='roue')renderWheel()};
   const commit=()=>{if(done)return;done=true;if(renamePlayer(i,inp.value))toast('Nom modifié');after()};
   inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();commit()}if(ev.key==='Escape'){done=true;after()}});inp.addEventListener('blur',commit);inp.addEventListener('click',ev=>ev.stopPropagation())}
